@@ -1,7 +1,12 @@
 """FonDeep: Flask ile yazılmış kitle fonlama platformu."""
+import json
 import os
+import re
+import uuid
 from datetime import date
 from functools import wraps
+
+from dotenv import load_dotenv
 
 from flask import (
     Flask,
@@ -14,22 +19,30 @@ from flask import (
     session,
     url_for,
 )
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
-from database import connect, init_db
+# .env dosyasındaki GEMINI_API_KEY gibi değerler ortam değişkenine yüklenir.
+load_dotenv()
+
+from ai import analyze_project  # noqa: E402  (load_dotenv'den sonra gelmeli)
+from database import connect, init_db  # noqa: E402
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FONDEEP_SECRET_KEY", "gelistirme-anahtari")
 
+# Kapak fotoğrafları static/uploads klasörüne kaydedilir (en fazla 3 MB).
+UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
+IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
+
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
 CATEGORIES = ["Teknoloji", "Eğitim", "Sanat", "Çevre", "Sosyal Sorumluluk"]
 
-# Kart kapağının rengi kategoriye göre seçilir (style.css içindeki sınıflar).
-CATEGORY_COVERS = {
-    "Teknoloji": "cover-teknoloji",
-    "Eğitim": "cover-egitim",
-    "Sanat": "cover-sanat",
-    "Çevre": "cover-cevre",
-    "Sosyal Sorumluluk": "cover-sosyal",
+DONATION_STATUSES = {
+    "pending": "Beklemede",
+    "refunded": "İade edildi",
+    "transferred": "Proje sahibine aktarıldı",
 }
 
 FUNDING_TYPES = {
@@ -123,10 +136,7 @@ def load_projects(where="", params=()):
     rows = get_db().execute(
         PROJECT_QUERY + where + " GROUP BY p.id ORDER BY p.id", params
     ).fetchall()
-    projects = [enrich(row) for row in rows]
-    for p in projects:
-        p["cover"] = CATEGORY_COVERS.get(p["category"], "cover-teknoloji")
-    return projects
+    return [enrich(row) for row in rows]
 
 
 def get_project(project_id):
@@ -136,8 +146,50 @@ def get_project(project_id):
     return projects[0]
 
 
+def settle_finished_projects():
+    """Süresi dolan projelerin bekleyen bağışlarını sonuçlandırır.
+
+    Hedef bazlı projede hedefe ulaşılamadıysa bağışlar iade edilir.
+    Diğer bütün bitmiş projelerde bağışlar proje sahibine aktarılır.
+    """
+    today = date.today().isoformat()
+    db = get_db()
+    db.execute(
+        """
+        UPDATE donations SET status = 'refunded'
+        WHERE status = 'pending' AND project_id IN (
+            SELECT p.id FROM projects p
+            WHERE p.funding_type = 'fixed' AND p.deadline < ?
+              AND (SELECT SUM(d.amount) FROM donations d WHERE d.project_id = p.id) < p.goal_amount
+        )
+        """,
+        (today,),
+    )
+    db.execute(
+        """
+        UPDATE donations SET status = 'transferred'
+        WHERE status = 'pending'
+          AND project_id IN (SELECT id FROM projects WHERE deadline < ?)
+        """,
+        (today,),
+    )
+    db.commit()
+
+
+def save_cover_image(file):
+    """Yüklenen fotoğrafı kaydeder, dosya adını döndürür. Uygun değilse None."""
+    extension = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    if extension not in IMAGE_EXTENSIONS:
+        return None
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}.{extension}"
+    file.save(os.path.join(UPLOAD_FOLDER, filename))
+    return filename
+
+
 @app.before_request
 def load_user():
+    settle_finished_projects()
     g.user = None
     user_id = session.get("user_id")
     if user_id is not None:
@@ -150,7 +202,11 @@ def load_user():
 
 @app.context_processor
 def inject_user():
-    return {"current_user": g.get("user"), "active_panel": session.get("panel", "destekci")}
+    return {
+        "current_user": g.get("user"),
+        "active_panel": session.get("panel", "destekci"),
+        "donation_statuses": DONATION_STATUSES,
+    }
 
 
 def login_required(view):
@@ -169,16 +225,16 @@ def login_required(view):
 # --------------------------------------------------------------------------
 @app.route("/")
 def index():
-    db = get_db()
-    stats = {
-        "projects": db.execute("SELECT COUNT(*) FROM projects").fetchone()[0],
-        "raised": db.execute("SELECT COALESCE(SUM(amount), 0) FROM donations").fetchone()[0],
-        "donations": db.execute("SELECT COUNT(*) FROM donations").fetchone()[0],
-    }
-    active = [p for p in load_projects() if p["is_open"]]
-    featured = sorted(active, key=lambda p: p["raised"] / p["goal_amount"], reverse=True)[:3]
+    projects = load_projects()
+    # Süresi devam edenler, bitişi en yakın olandan başlayarak sıralanır.
+    active = sorted((p for p in projects if p["is_open"]), key=lambda p: p["days_left"])
+    finished = [p for p in projects if not p["is_open"]]
     return render_template(
-        "index.html", stats=stats, featured=featured, funding_types=FUNDING_TYPES
+        "index.html",
+        active=active,
+        finished=finished,
+        categories=CATEGORIES,
+        funding_types=FUNDING_TYPES,
     )
 
 
@@ -208,12 +264,34 @@ def projects():
 @app.route("/projeler/<int:project_id>")
 def project_detail(project_id):
     project = get_project(project_id)
-    donations = get_db().execute(
-        "SELECT donor_name, amount, message, created_at FROM donations"
+    db = get_db()
+
+    # Özet daha önce alınmadıysa Gemini'ye bir kez sorulur ve veritabanına yazılır.
+    if not project["ai_summary"]:
+        result = analyze_project(project["title"], project["goal_amount"], project["description"])
+        if result:
+            db.execute(
+                "UPDATE projects SET ai_summary = ?, ai_analysis = ? WHERE id = ?",
+                (result["ozet"], json.dumps(result, ensure_ascii=False), project_id),
+            )
+            db.commit()
+            project["ai_summary"] = result["ozet"]
+            project["ai_analysis"] = json.dumps(result, ensure_ascii=False)
+    analysis = json.loads(project["ai_analysis"]) if project["ai_analysis"] else None
+
+    donations = db.execute(
+        "SELECT donor_name, amount, message, status, created_at FROM donations"
         " WHERE project_id = ? ORDER BY id DESC",
         (project_id,),
     ).fetchall()
-    return render_template("project_detail.html", project=project, donations=donations)
+    is_owner = g.user is not None and g.user["id"] == project["owner_id"]
+    return render_template(
+        "project_detail.html",
+        project=project,
+        donations=donations,
+        analysis=analysis,
+        is_owner=is_owner,
+    )
 
 
 @app.route("/projeler/<int:project_id>/bagis", methods=["POST"])
@@ -275,17 +353,33 @@ def register():
         form["email"] = request.form.get("email", "").strip()
         password = request.form.get("password", "")
 
+        form["email"] = form["email"].lower()
+        db = get_db()
+
         if not form["name"]:
             errors["name"] = "Ad soyad alanı boş bırakılamaz."
         if not form["email"]:
             errors["email"] = "E-posta alanı boş bırakılamaz."
+        elif not EMAIL_PATTERN.match(form["email"]):
+            errors["email"] = "Geçerli bir e-posta adresi girin."
+        elif db.execute("SELECT id FROM users WHERE email = ?", (form["email"],)).fetchone():
+            errors["email"] = "Bu e-posta adresiyle kayıtlı bir hesap var."
         if not password:
             errors["password"] = "Şifre alanı boş bırakılamaz."
+        elif len(password) < 6:
+            errors["password"] = "Şifre en az 6 karakter olmalıdır."
 
         if not errors:
-            # Ara rapor aşamasında yeni kullanıcı kaydı bilerek kapalıdır:
-            # form ve alan doğrulaması çalışır, veritabanına kayıt yapılmaz.
-            flash("Kayıt işlemi henüz aktif değildir. Örnek hesaplardan biriyle giriş yapabilirsiniz.", "info")
+            cur = db.execute(
+                "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+                (form["name"], form["email"], generate_password_hash(password)),
+            )
+            db.commit()
+            session.clear()
+            session["user_id"] = cur.lastrowid
+            session["panel"] = "destekci"
+            flash("Hesabınız oluşturuldu.", "success")
+            return redirect(url_for("dashboard"))
     return render_template("register.html", form=form, errors=errors)
 
 
@@ -299,7 +393,7 @@ def dashboard():
         return render_template("dashboard_creator.html", projects=projects)
 
     donations = db.execute(
-        "SELECT d.amount, d.message, d.created_at, p.id AS project_id, p.title"
+        "SELECT d.amount, d.message, d.status, d.created_at, p.id AS project_id, p.title"
         " FROM donations d JOIN projects p ON p.id = d.project_id"
         " WHERE d.user_id = ? ORDER BY d.id DESC",
         (g.user["id"],),
@@ -353,6 +447,13 @@ def create_project():
         if form["funding_type"] not in FUNDING_TYPES:
             errors.append("Geçerli bir fonlama modeli seçin.")
 
+        cover = None
+        file = request.files.get("cover_image")
+        if file and file.filename:
+            cover = save_cover_image(file)
+            if cover is None:
+                errors.append("Kapak fotoğrafı JPG, PNG ya da WEBP olmalıdır.")
+
         if errors:
             for error in errors:
                 flash(error, "error")
@@ -360,7 +461,8 @@ def create_project():
             db = get_db()
             cur = db.execute(
                 "INSERT INTO projects (owner_id, title, short_desc, description, category,"
-                " goal_amount, funding_type, deadline) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " goal_amount, funding_type, deadline, cover_image)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     g.user["id"],
                     form["title"],
@@ -370,6 +472,7 @@ def create_project():
                     goal,
                     form["funding_type"],
                     form["deadline"],
+                    cover,
                 ),
             )
             db.commit()
@@ -382,15 +485,71 @@ def create_project():
     )
 
 
+@app.route("/projeler/<int:project_id>/duzenle", methods=["GET", "POST"])
+@login_required
+def edit_project(project_id):
+    project = get_project(project_id)
+    if project["owner_id"] != g.user["id"]:
+        abort(403)
+
+    form = {key: project[key] for key in ("title", "short_desc", "description", "category")}
+    if request.method == "POST":
+        for key in form:
+            form[key] = request.form.get(key, "").strip()
+
+        errors = []
+        if not all(form.values()):
+            errors.append("Lütfen bütün alanları doldurun.")
+        if form["category"] not in CATEGORIES:
+            errors.append("Geçerli bir kategori seçin.")
+
+        cover = project["cover_image"]
+        file = request.files.get("cover_image")
+        if file and file.filename:
+            cover = save_cover_image(file)
+            if cover is None:
+                errors.append("Kapak fotoğrafı JPG, PNG ya da WEBP olmalıdır.")
+
+        if errors:
+            for error in errors:
+                flash(error, "error")
+        else:
+            db = get_db()
+            db.execute(
+                "UPDATE projects SET title = ?, short_desc = ?, description = ?, category = ?,"
+                " cover_image = ? WHERE id = ?",
+                (form["title"], form["short_desc"], form["description"], form["category"],
+                 cover, project_id),
+            )
+            # Açıklama değiştiyse eski yapay zekâ özeti silinir, sayfa açılınca yenisi alınır.
+            if form["description"] != project["description"]:
+                db.execute(
+                    "UPDATE projects SET ai_summary = NULL, ai_analysis = NULL WHERE id = ?",
+                    (project_id,),
+                )
+            db.commit()
+            flash("Proje güncellendi.", "success")
+            return redirect(url_for("project_detail", project_id=project_id))
+
+    return render_template("edit_project.html", project=project, form=form, categories=CATEGORIES)
+
+
 @app.route("/cikis")
 def logout():
     session.clear()
     return redirect(url_for("index"))
 
 
+@app.errorhandler(403)
 @app.errorhandler(404)
 def not_found(error):
-    return render_template("404.html"), 404
+    return render_template("404.html"), error.code
+
+
+@app.errorhandler(413)
+def too_large(error):
+    flash("Kapak fotoğrafı en fazla 3 MB olabilir.", "error")
+    return redirect(request.referrer or url_for("index"))
 
 
 # Uygulama ilk kez çalıştığında tablolar oluşturulur ve örnek veriler yüklenir.

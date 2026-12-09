@@ -8,7 +8,10 @@ from datetime import date, timedelta
 
 from werkzeug.security import generate_password_hash
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fondeep.db")
+# Testler kendi geçici veritabanlarını FONDEEP_DB ile verir.
+DB_PATH = os.environ.get(
+    "FONDEEP_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fondeep.db")
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -29,6 +32,9 @@ CREATE TABLE IF NOT EXISTS projects (
     goal_amount   REAL    NOT NULL CHECK (goal_amount > 0),
     funding_type  TEXT    NOT NULL CHECK (funding_type IN ('fixed', 'flexible')),
     deadline      TEXT    NOT NULL,
+    cover_image   TEXT,
+    ai_summary    TEXT,
+    ai_analysis   TEXT,
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -39,6 +45,8 @@ CREATE TABLE IF NOT EXISTS donations (
     donor_name  TEXT    NOT NULL,
     amount      REAL    NOT NULL CHECK (amount > 0),
     message     TEXT,
+    status      TEXT    NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'refunded', 'transferred')),
     created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 """
@@ -127,6 +135,29 @@ SAMPLE_PROJECTS = [
         "fixed",
         30,
     ),
+    # Süresi dolmuş iki proje: iade ve aktarım durumlarını göstermek için.
+    (
+        "Zeynep Kaya",
+        "Mahalle Bostanı",
+        "Apartmanlar arasındaki boş arsaya ortak bir sebze bahçesi kuruyoruz.",
+        "Toprak iyileştirme, sulama hattı ve tohum alımı için destek topladık. "
+        "Bahçede her daireye bir parsel ayrılacaktı.",
+        "Çevre",
+        25000,
+        "fixed",
+        -10,
+    ),
+    (
+        "Burak Çelik",
+        "Gençler İçin Kodlama Atölyesi",
+        "Lise öğrencilerine hafta sonları ücretsiz Python atölyesi düzenledik.",
+        "Toplanan tutar salon kirası ve öğrencilerin ulaşım masrafları için kullanıldı. "
+        "Atölye sekiz hafta sürdü.",
+        "Eğitim",
+        20000,
+        "flexible",
+        -20,
+    ),
 ]
 
 # (proje başlığı, bağışçı adı, hesabı var mı, tutar, mesaj)
@@ -144,6 +175,10 @@ SAMPLE_DONATIONS = [
     ("Sokak Hayvanları İçin Kış Barınakları", "Mert Aydın", True, 4000, None),
     ("Sokak Hayvanları İçin Kış Barınakları", "Zeynep Kaya", True, 2500, None),
     ("Kampüs Ders Notu Paylaşım Uygulaması", "Burak Çelik", True, 3000, None),
+    ("Mahalle Bostanı", "Elif Yılmaz", True, 6000, None),
+    ("Mahalle Bostanı", "Ayşe Şahin", True, 4000, "Komşu olarak destekliyorum."),
+    ("Gençler İçin Kodlama Atölyesi", "Can Demir", True, 9000, None),
+    ("Gençler İçin Kodlama Atölyesi", "Zeynep Kaya", True, 5000, None),
 ]
 
 
@@ -193,12 +228,31 @@ def seed(conn):
     conn.commit()
 
 
+# Ara rapordan sonra eklenen sütunlar. Eski bir fondeep.db dosyasında
+# yoksalar init_db() bunları ekler; böylece veritabanını silmek gerekmez.
+NEW_COLUMNS = [
+    ("projects", "cover_image", "TEXT"),
+    ("projects", "ai_summary", "TEXT"),
+    ("projects", "ai_analysis", "TEXT"),
+    ("donations", "status", "TEXT NOT NULL DEFAULT 'pending'"),
+]
+
+
+def add_missing_columns(conn):
+    for table, column, column_type in NEW_COLUMNS:
+        existing = [row["name"] for row in conn.execute(f"PRAGMA table_info({table})")]
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
+    conn.commit()
+
+
 def init_db(reset=False):
     """Tabloları oluşturur. Veritabanı boşsa örnek verileri yükler."""
     if reset and os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     conn = connect()
     conn.executescript(SCHEMA)
+    add_missing_columns(conn)
     if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         seed(conn)
     conn.close()

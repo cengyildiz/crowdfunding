@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Projeyi düzenle | FonDeep{% endblock %}
+{% block content %}
+<div class="form">
+  <p><a href="{{ url_for('project_detail', project_id=project.id) }}">&larr; Projeye dön</a></p>
+  <h1>Projeyi düzenle</h1>
+  <p class="muted">Hedef tutar, bitiş tarihi ve fonlama modeli proje yayınlandıktan sonra değiştirilemez.</p>
+  <form method="post" action="{{ url_for('edit_project', project_id=project.id) }}" enctype="multipart/form-data">
+    <label for="title">Proje adı</label>
+    <input type="text" id="title" name="title" value="{{ form.title }}" maxlength="120">
+
+    <label for="short_desc">Kısa açıklama</label>
+    <input type="text" id="short_desc" name="short_desc" value="{{ form.short_desc }}" maxlength="160">
+
+    <label for="description">Açıklama</label>
+    <textarea id="description" name="description" rows="7">{{ form.description }}</textarea>
+
+    <label for="category">Kategori</label>
+    <select id="category" name="category">
+      {% for category in categories %}
+        <option value="{{ category }}" {% if category == form.category %}selected{% endif %}>{{ category }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="cover_image">Kapak fotoğrafı</label>
+    {% if project.cover_image %}
+      <img class="detail-image" src="{{ url_for('static', filename='uploads/' ~ project.cover_image) }}" alt="">
+    {% endif %}
+    <input type="file" id="cover_image" name="cover_image" accept=".jpg,.jpeg,.png,.webp">
+    <p class="hint">Yeni bir fotoğraf seçerseniz eskisinin yerine geçer.</p>
+
+    <button type="submit">Kaydet</button>
+  </form>
+</div>
+{% endblock %}

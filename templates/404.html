@@ -1,9 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Sayfa Bulunamadı | FonDeep{% endblock %}
+{% block title %}Sayfa bulunamadı | FonDeep{% endblock %}
 {% block content %}
-<div class="not-found">
-  <h1>404</h1>
-  <p>Aradığınız sayfa bulunamadı.</p>
-  <a class="btn btn-primary" href="{{ url_for('index') }}">Ana Sayfaya Dön</a>
-</div>
+<h1>Sayfa bulunamadı</h1>
+<p class="muted">Aradığınız sayfa yok ya da görmeye yetkiniz yok.</p>
+<p><a href="{{ url_for('index') }}">Ana sayfaya dön</a></p>
 {% endblock %}

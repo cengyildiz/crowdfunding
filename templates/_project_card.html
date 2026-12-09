@@ -1,25 +1,19 @@
-<a class="card project-card" href="{{ url_for('project_detail', project_id=project.id) }}">
-  <div class="card-cover {{ project.cover }}">
-    <span class="category-pill">{{ project.category }}</span>
-  </div>
+<a class="card" href="{{ url_for('project_detail', project_id=project.id) }}">
+  {% if project.cover_image %}
+    <img class="card-image" src="{{ url_for('static', filename='uploads/' ~ project.cover_image) }}" alt="">
+  {% else %}
+    <div class="card-image card-image-empty">{{ project.category }}</div>
+  {% endif %}
   <div class="card-body">
     <h3>{{ project.title }}</h3>
-    <p class="card-desc">{{ project.short_desc }}</p>
-    <div class="progress"><div class="progress-bar" style="width: {{ project.bar_percent }}%"></div></div>
-    <div class="card-stats">
-      <div><strong>%{{ project.percent }}</strong><span>fonlandı</span></div>
-      <div><strong>{{ project.raised|tl }}</strong><span>{{ project.goal_amount|tl }} hedef</span></div>
-      <div>
-        {% if project.is_open %}
-          <strong>{{ project.days_left }}</strong><span>gün kaldı</span>
-        {% else %}
-          <strong>Bitti</strong><span>süre doldu</span>
-        {% endif %}
-      </div>
-    </div>
-    <div class="card-footer">
-      <span class="funding-pill">{{ project.funding_label }}</span>
-      <span class="owner">{{ project.owner_name }}</span>
-    </div>
+    <p class="card-owner">{{ project.owner_name }}</p>
+    <p class="card-text">{{ project.short_desc }}</p>
+    <div class="bar"><span style="width: {{ project.bar_percent }}%"></span></div>
+    <p class="card-numbers">
+      <strong>{{ project.raised|tl }}</strong> toplandı · %{{ project.percent }}
+      <span class="right">
+        {% if project.is_open %}{{ project.days_left }} gün kaldı{% else %}{{ project.status }}{% endif %}
+      </span>
+    </p>
   </div>
 </a>

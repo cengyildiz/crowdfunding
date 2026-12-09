@@ -1,89 +1,95 @@
 {% extends "base.html" %}
 {% block title %}{{ project.title }} | FonDeep{% endblock %}
 {% block content %}
-<a class="back-link" href="{{ url_for('projects') }}">&lsaquo; Tüm projeler</a>
+<p><a href="{{ url_for('projects') }}">&larr; Projeler</a></p>
 
 <div class="detail">
-  <div class="detail-main">
-    <div class="detail-cover {{ project.cover }}">
-      <span class="category-pill">{{ project.category }}</span>
-    </div>
+  <div>
+    {% if project.cover_image %}
+      <img class="detail-image" src="{{ url_for('static', filename='uploads/' ~ project.cover_image) }}" alt="">
+    {% endif %}
     <h1>{{ project.title }}</h1>
-    <p class="owner-line">Proje sahibi: <strong>{{ project.owner_name }}</strong></p>
-    <p class="lead">{{ project.short_desc }}</p>
+    <p class="muted">{{ project.category }} · {{ project.owner_name }}</p>
+    {% if is_owner %}
+      <p><a href="{{ url_for('edit_project', project_id=project.id) }}">Projeyi düzenle</a></p>
+    {% endif %}
+    <p><strong>{{ project.short_desc }}</strong></p>
+    <p>{{ project.description }}</p>
 
-    <h2>Proje Hakkında</h2>
-    <p class="description">{{ project.description }}</p>
-
-    <div class="ai-box">
-      <h3>Yapay Zekâ Destekli Özet</h3>
-      <p>Proje açıklamasının LLM tabanlı özeti ve analizi bu alanda yer alacaktır.</p>
+    <div class="summary-box">
+      <h3>Yapay zekâ özeti</h3>
+      {% if analysis %}
+        <p>{{ analysis.ozet }}</p>
+        <table class="table">
+          <tr><td>Amaç açıklanmış mı?</td><td>{{ 'Evet' if analysis.amac == 'acik' else 'Eksik' }}</td></tr>
+          <tr><td>Bütçe açıklanmış mı?</td><td>{{ 'Evet' if analysis.butce == 'acik' else 'Eksik' }}</td></tr>
+          <tr><td>Takvim açıklanmış mı?</td><td>{{ 'Evet' if analysis.takvim == 'acik' else 'Eksik' }}</td></tr>
+        </table>
+        {% if analysis.yorum %}<p class="hint">Öneri: {{ analysis.yorum }}</p>{% endif %}
+        <p class="hint">Bu özet Gemini tarafından üretildi, hatalı olabilir.</p>
+      {% else %}
+        <p class="muted">Özet şu an hazırlanamadı.</p>
+      {% endif %}
     </div>
 
     <h2>Destekçiler ({{ donations|length }})</h2>
     {% if donations %}
-      <ul class="backer-list">
+      <table class="table">
         {% for donation in donations %}
-          <li>
-            <div>
-              <strong>{{ donation.donor_name }}</strong>
-              {% if donation.message %}<span class="backer-message">{{ donation.message }}</span>{% endif %}
-            </div>
-            <span class="backer-amount">{{ donation.amount|tl }}</span>
-          </li>
+          <tr>
+            <td>
+              {{ donation.donor_name }}
+              {% if donation.message %}<br><span class="muted">{{ donation.message }}</span>{% endif %}
+            </td>
+            <td>{{ donation.amount|tl }}</td>
+            {% if not project.is_open %}<td class="muted">{{ donation_statuses[donation.status] }}</td>{% endif %}
+          </tr>
         {% endfor %}
-      </ul>
+      </table>
     {% else %}
-      <p class="muted">Bu projeye henüz bağış yapılmadı. İlk destekçi siz olun.</p>
+      <p class="muted">Henüz bağış yapılmadı.</p>
     {% endif %}
   </div>
 
-  <aside class="card detail-side">
-    <div class="raised">{{ project.raised|tl }}</div>
-    <div class="goal">{{ project.goal_amount|tl }} hedefin</div>
-    <div class="progress"><div class="progress-bar" style="width: {{ project.bar_percent }}%"></div></div>
-    <div class="card-stats">
-      <div><strong>%{{ project.percent }}</strong><span>fonlandı</span></div>
-      <div><strong>{{ project.backer_count }}</strong><span>bağış</span></div>
-      <div>
-        {% if project.is_open %}
-          <strong>{{ project.days_left }}</strong><span>gün kaldı</span>
-        {% else %}
-          <strong>Bitti</strong><span>süre doldu</span>
-        {% endif %}
-      </div>
+  <aside>
+    <div class="side-box">
+      <div class="big-number">{{ project.raised|tl }}</div>
+      <p class="muted">{{ project.goal_amount|tl }} hedefin %{{ project.percent }}'i</p>
+      <div class="bar"><span style="width: {{ project.bar_percent }}%"></span></div>
+      <p>
+        {{ project.backer_count }} bağış ·
+        {% if project.is_open %}{{ project.days_left }} gün kaldı{% else %}süre doldu{% endif %}
+      </p>
+      <p>Durum: <strong>{{ project.status }}</strong></p>
+      <p class="hint"><strong>{{ project.funding_label }}.</strong> {{ project.funding_desc }}</p>
+
+      {% if project.is_open %}
+        <form class="form" method="post" action="{{ url_for('donate', project_id=project.id) }}">
+          <label for="amount">Bağış tutarı (₺)</label>
+          <div class="amounts">
+            {% for value in [100, 250, 500, 1000] %}
+              <button type="button" data-amount="{{ value }}">{{ value }} ₺</button>
+            {% endfor %}
+          </div>
+          <input type="number" id="amount" name="amount" min="1" step="any" required>
+
+          <label for="donor_name">Adınız</label>
+          <input type="text" id="donor_name" name="donor_name"
+                 value="{{ current_user.name if current_user else '' }}" placeholder="Boş bırakırsanız Anonim">
+
+          <label for="message">Mesaj</label>
+          <input type="text" id="message" name="message" maxlength="200">
+
+          <button type="submit">Bağış yap</button>
+          <p class="hint">Bu bir ders projesidir, gerçek ödeme alınmaz.</p>
+        </form>
+      {% endif %}
     </div>
-    <p class="status-line">Durum: <strong>{{ project.status }}</strong></p>
-    <span class="funding-pill">{{ project.funding_label }}</span>
-    <p class="funding-desc">{{ project.funding_desc }}</p>
-
-    {% if project.is_open %}
-      <form class="donate-form" method="post" action="{{ url_for('donate', project_id=project.id) }}">
-        <label for="amount">Bağış tutarı (₺)</label>
-        <div class="quick-amounts">
-          {% for value in [100, 250, 500, 1000] %}
-            <button type="button" class="quick-amount" data-amount="{{ value }}">{{ value }} ₺</button>
-          {% endfor %}
-        </div>
-        <input type="number" id="amount" name="amount" min="1" step="any" placeholder="Örn. 250" required>
-
-        <label for="donor_name">Ad Soyad</label>
-        <input type="text" id="donor_name" name="donor_name" placeholder="Boş bırakılırsa Anonim"
-               value="{{ current_user.name if current_user else '' }}">
-
-        <label for="message">Mesaj (isteğe bağlı)</label>
-        <input type="text" id="message" name="message" maxlength="200">
-
-        <button class="btn btn-primary btn-block" type="submit">Bağış Yap</button>
-      </form>
-    {% else %}
-      <p class="closed-note">Bu projenin kampanya süresi sona ermiştir.</p>
-    {% endif %}
   </aside>
 </div>
 
 <script>
-  document.querySelectorAll(".quick-amount").forEach(function (button) {
+  document.querySelectorAll(".amounts button").forEach(function (button) {
     button.addEventListener("click", function () {
       document.getElementById("amount").value = button.dataset.amount;
     });

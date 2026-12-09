@@ -9,3 +9,5 @@ services:
     envVars:
       - key: FONDEEP_SECRET_KEY
         generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false

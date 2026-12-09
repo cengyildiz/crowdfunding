@@ -1,2 +1,5 @@
 fondeep.db
 __pycache__/
+.env
+static/uploads/
+.pytest_cache/

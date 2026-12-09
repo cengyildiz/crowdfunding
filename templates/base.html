@@ -7,18 +7,18 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <header class="navbar">
-    <div class="container navbar-inner">
+  <header class="header">
+    <div class="container header-inner">
       <a class="logo" href="{{ url_for('index') }}">Fon<span>Deep</span></a>
-      <nav class="nav-links">
-        <a href="{{ url_for('index') }}">Ana Sayfa</a>
+      <nav class="menu">
         <a href="{{ url_for('projects') }}">Projeler</a>
+        <a href="{{ url_for('create_project') }}">Proje başlat</a>
         {% if current_user %}
-          <a href="{{ url_for('create_project') }}">Proje Oluştur</a>
-          <a class="user-chip" href="{{ url_for('dashboard') }}">{{ current_user.name }}</a>
-          <a class="btn btn-outline" href="{{ url_for('logout') }}">Çıkış Yap</a>
+          <a href="{{ url_for('dashboard') }}">{{ current_user.name }}</a>
+          <a href="{{ url_for('logout') }}">Çıkış</a>
         {% else %}
-          <a class="btn btn-primary" href="{{ url_for('login') }}">Giriş Yap</a>
+          <a href="{{ url_for('login') }}">Giriş yap</a>
+          <a class="button" href="{{ url_for('register') }}">Kayıt ol</a>
         {% endif %}
       </nav>
     </div>
@@ -27,14 +27,16 @@
   <main class="container main">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
-        <div class="flash flash-{{ category }}">{{ message }}</div>
+        <p class="message message-{{ category }}">{{ message }}</p>
       {% endfor %}
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
 
   <footer class="footer">
-    <div class="container">&copy; 2026 FonDeep</div>
+    <div class="container">
+      FonDeep · CEN317 Mühendislik Tasarımı dersi projesi · Çukurova Üniversitesi
+    </div>
   </footer>
 </body>
 </html>

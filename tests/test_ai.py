@@ -1,0 +1,22 @@
+import app as app_module
+
+
+def test_page_works_without_api_key(client):
+    html = client.get("/projeler/1").get_data(as_text=True)
+    assert "Akıllı Sulama Sistemi" in html
+
+
+def test_summary_is_saved_and_api_called_once(client, monkeypatch):
+    calls = []
+
+    def fake_analyze(title, goal, description):
+        calls.append(title)
+        return {"ozet": "Kısa test özeti.", "amac": "acik", "butce": "eksik",
+                "takvim": "acik", "yorum": "Bütçe dağılımını ekleyin."}
+
+    monkeypatch.setattr(app_module, "analyze_project", fake_analyze)
+    html = client.get("/projeler/1").get_data(as_text=True)
+    assert "Kısa test özeti." in html
+    assert "Bütçe dağılımını ekleyin." in html
+    client.get("/projeler/1")
+    assert len(calls) == 1
