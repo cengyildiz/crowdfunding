@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<p class="intro">
-  FonDeep'te girişimciler projelerini yayınlar, destekçiler de beğendikleri projelere bağış yapar.
-  Her projenin bir hedef tutarı ve bitiş tarihi vardır.
-</p>
+<div class="welcome">
+  <p class="intro">
+    FonDeep'te girişimciler projelerini yayınlar, destekçiler de beğendikleri projelere bağış yapar.
+    Her projenin bir hedef tutarı ve bitiş tarihi vardır.
+  </p>
+  <img class="welcome-image" src="{{ url_for('static', filename='img/hero.svg') }}" alt="Projelere destek olan üç genç">
+</div>
 
 <div class="section-title">
   <h1>Destek bekleyen projeler</h1>

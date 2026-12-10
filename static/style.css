@@ -127,6 +127,25 @@ button:hover {
 }
 
 /* Ana sayfa */
+.welcome {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.welcome .intro {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+
+.welcome-image {
+  flex: 1.4;
+  width: 100%;
+  max-width: 560px;
+}
+
 .intro {
   max-width: 640px;
   margin: 0 0 28px;
@@ -405,6 +424,10 @@ textarea {
 
 /* Küçük ekranlar */
 @media (max-width: 800px) {
+  .welcome {
+    flex-direction: column-reverse;
+  }
+
   .grid {
     column-count: 1;
   }

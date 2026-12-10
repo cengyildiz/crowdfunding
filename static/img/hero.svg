@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" role="img" aria-label="Projelere destek olan üç genç">
+  <ellipse cx="360" cy="258" rx="300" ry="10" fill="#eef3f1"/>
+  <rect x="250" y="30" width="220" height="10" rx="5" fill="#e3e9e6"/>
+  <rect x="250" y="30" width="150" height="10" rx="5" fill="#1f6f5c"/>
+  <path d="M120 70c0-8 11-12 15-4 4-8 15-4 15 4 0 9-15 17-15 17s-15-8-15-17z" fill="#b5562e" opacity="0.8"/>
+  <path d="M590 60c0-6 8-9 11-3 3-6 11-3 11 3 0 7-11 13-11 13s-11-6-11-13z" fill="#b5562e" opacity="0.6"/>
+  <g>
+    <path d="M178 206 L198 206 L196 248 L176 248 Z" fill="#4a6d94"/>
+    <path d="M202 206 L222 206 L224 248 L204 248 Z" fill="#4a6d94"/>
+    <ellipse cx="184" cy="250" rx="13" ry="5" fill="#ffffff" stroke="#c9c9c9" stroke-width="1.5"/>
+    <ellipse cx="216" cy="250" rx="13" ry="5" fill="#ffffff" stroke="#c9c9c9" stroke-width="1.5"/>
+    <path d="M182 152 L160 196" stroke="#b5562e" stroke-width="3" fill="none"/>
+    <path d="M172 158 Q200 146 228 158 Q236 186 232 212 L168 212 Q164 186 172 158 Z" fill="#efe6d8" stroke="#ddcfba" stroke-width="1.5"/>
+    <path d="M174 112 Q174 82 200 82 Q226 82 226 112 Q228 134 216 148 Q206 166 186 168 Q176 160 178 146 Q172 132 174 112 Z" fill="#d9958f"/>
+    <path d="M186 168 Q178 176 172 172 Q176 162 182 156 Z" fill="#c98580"/>
+    <ellipse cx="200" cy="114" rx="15" ry="18" fill="#e8b896"/>
+    <path d="M185 105 Q200 90 215 105 Q212 96 200 94 Q188 96 185 105 Z" fill="#d9958f"/>
+    <path d="M206 132 Q214 140 210 150" fill="none" stroke="#c98580" stroke-width="1.5"/>
+    <path d="M190 109 Q193 107 196 109" fill="none" stroke="#3b2a22" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M204 109 Q207 107 210 109" fill="none" stroke="#3b2a22" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="193" cy="114" r="2" fill="#3b2a22"/>
+    <circle cx="207" cy="114" r="2" fill="#3b2a22"/>
+    <path d="M195 123 Q200 127 205 123" fill="none" stroke="#3b2a22" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="189" cy="120" r="2.6" fill="#f0a08a" opacity="0.55"/>
+    <circle cx="211" cy="120" r="2.6" fill="#f0a08a" opacity="0.55"/>
+    <path d="M150 192 L172 192 L174 222 L148 222 Z" fill="#b5562e"/>
+    <path d="M155 202 L167 202" stroke="#efe6d8" stroke-width="2"/>
+    <path d="M226 164 Q240 176 230 190" fill="none" stroke="#efe6d8" stroke-width="13" stroke-linecap="round"/>
+    <rect x="221" y="178" width="17" height="27" rx="3" fill="#2c2c2a"/>
+    <rect x="224" y="182" width="11" height="17" rx="1" fill="#eef6f3"/>
+    <path d="M227 189c0-2 2.5-3 2.5-1 0-2 2.5-1 2.5 1 0 2-2.5 3.5-2.5 3.5s-2.5-1.5-2.5-3.5z" fill="#b5562e"/>
+    <circle cx="228" cy="200" r="6" fill="#e8b896"/>
+  </g>
+  <g>
+    <rect x="330" y="150" width="60" height="70" rx="14" fill="#1f6f5c"/>
+    <rect x="336" y="214" width="20" height="38" rx="6" fill="#2c3e50"/>
+    <rect x="364" y="214" width="20" height="38" rx="6" fill="#2c3e50"/>
+    <circle cx="360" cy="116" r="22" fill="#c68a5e"/>
+    <path d="M338 112 Q340 88 362 90 Q384 90 383 112 Q376 100 362 101 Q346 100 338 112 Z" fill="#2b1d16"/>
+    <circle cx="353" cy="117" r="2" fill="#2b1d16"/>
+    <circle cx="367" cy="117" r="2" fill="#2b1d16"/>
+    <path d="M354 127 Q360 131 366 127" fill="none" stroke="#2b1d16" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="340" y="168" width="44" height="9" rx="2" fill="#b5562e"/>
+    <rect x="337" y="177" width="48" height="9" rx="2" fill="#e0b84f"/>
+    <rect x="342" y="186" width="42" height="9" rx="2" fill="#efe6d8"/>
+    <circle cx="336" cy="190" r="7" fill="#c68a5e"/>
+    <circle cx="388" cy="190" r="7" fill="#c68a5e"/>
+  </g>
+  <g>
+    <path d="M498 158 Q530 148 556 158 L566 252 L488 252 Z" fill="#e0b84f"/>
+    <path d="M504 104 Q508 80 530 80 Q554 80 556 106 L558 150 Q548 140 546 120 L514 120 Q512 140 502 150 Z" fill="#6b4226"/>
+    <circle cx="530" cy="112" r="20" fill="#f1c9a5"/>
+    <path d="M510 104 Q520 86 540 92 Q552 98 550 108 Q536 96 512 108 Z" fill="#6b4226"/>
+    <circle cx="523" cy="114" r="2" fill="#3b2a22"/>
+    <circle cx="537" cy="114" r="2" fill="#3b2a22"/>
+    <path d="M524 123 Q530 127 536 123" fill="none" stroke="#3b2a22" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M512 200 L548 200 L542 228 L518 228 Z" fill="#b5562e"/>
+    <path d="M530 200 Q528 180 530 168" fill="none" stroke="#1f6f5c" stroke-width="3"/>
+    <path d="M530 182 Q516 176 514 164 Q528 166 530 180 Z" fill="#1f6f5c"/>
+    <path d="M530 176 Q542 168 546 156 Q532 158 530 172 Z" fill="#3e9a7b"/>
+    <circle cx="512" cy="212" r="7" fill="#f1c9a5"/>
+    <circle cx="548" cy="212" r="7" fill="#f1c9a5"/>
+  </g>
+</svg>
