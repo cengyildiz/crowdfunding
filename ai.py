@@ -11,6 +11,9 @@ import urllib.request
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-flash-latest"
+# Model önce "düşündüğü" için yanıt 20 saniyeyi geçebiliyor; sonuç veritabanına
+# kaydedildiğinden bu bekleme her proje için yalnızca bir kez yaşanır.
+TIMEOUT_SECONDS = 60
 
 PROMPT = """Aşağıda bir kitle fonlama projesinin açıklaması var.
 Yanıtı yalnızca şu JSON biçiminde, Türkçe ver:
@@ -51,7 +54,7 @@ def analyze_project(title, goal, description):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             data = json.load(response)
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         result = json.loads(text)
