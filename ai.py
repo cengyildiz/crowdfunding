@@ -32,8 +32,9 @@ Açıklama: {description}
 
 def analyze_project(title, goal, description):
     """Gemini'den özet ve analiz ister. Sonuç bir sözlük ya da None olur."""
-    api_key = os.environ.get("GEMINI_API_KEY")
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
+        print("Gemini: GEMINI_API_KEY bulunamadı (.env dosyasını kontrol edin).")
         return None
 
     model = os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
@@ -54,9 +55,19 @@ def analyze_project(title, goal, description):
             data = json.load(response)
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         result = json.loads(text)
-    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError):
+    except urllib.error.HTTPError as error:
+        # Hatanın nedeni terminalde görünsün (ör. 400 geçersiz anahtar, 429 kota doldu)
+        detail = error.read().decode("utf-8", "replace")[:300]
+        print(f"Gemini: HTTP {error.code} hatası: {detail}")
+        return None
+    except (urllib.error.URLError, TimeoutError) as error:
+        print(f"Gemini: bağlantı kurulamadı: {error}")
+        return None
+    except (KeyError, IndexError, ValueError) as error:
+        print(f"Gemini: yanıt okunamadı: {error!r}")
         return None
 
     if not isinstance(result, dict) or not result.get("ozet"):
+        print("Gemini: yanıtta özet alanı yok.")
         return None
     return result
