@@ -4,6 +4,7 @@
 <div class="form">
   <h1>Proje başlat</h1>
   <form method="post" action="{{ url_for('create_project') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="title">Proje adı</label>
     <input type="text" id="title" name="title" value="{{ form.title }}" maxlength="120">
 

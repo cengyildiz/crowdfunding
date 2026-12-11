@@ -2,7 +2,7 @@
   {% if project.cover_image %}
     <img class="card-image" src="{{ url_for('static', filename='uploads/' ~ project.cover_image) }}" alt="">
   {% else %}
-    <div class="card-image card-image-empty">{{ project.category }}</div>
+    <img class="card-image" src="{{ url_for('static', filename='img/kategori/' ~ category_images.get(project.category, 'teknoloji.svg')) }}" alt="{{ project.category }}">
   {% endif %}
   <div class="card-body">
     <h3>{{ project.title }}</h3>

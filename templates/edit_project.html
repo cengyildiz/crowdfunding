@@ -6,6 +6,7 @@
   <h1>Projeyi düzenle</h1>
   <p class="muted">Hedef tutar, bitiş tarihi ve fonlama modeli proje yayınlandıktan sonra değiştirilemez.</p>
   <form method="post" action="{{ url_for('edit_project', project_id=project.id) }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="title">Proje adı</label>
     <input type="text" id="title" name="title" value="{{ form.title }}" maxlength="120">
 

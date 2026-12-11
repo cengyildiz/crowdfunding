@@ -19,6 +19,7 @@ from flask import (
     session,
     url_for,
 )
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.security import check_password_hash, generate_password_hash
 
 # .env dosyasındaki GEMINI_API_KEY gibi değerler ortam değişkenine yüklenir.
@@ -30,6 +31,9 @@ from database import connect, init_db  # noqa: E402
 app = Flask(__name__)
 app.secret_key = os.environ.get("FONDEEP_SECRET_KEY", "gelistirme-anahtari")
 
+# Her POST formunda gizli bir csrf_token alanı olmalı; yoksa istek reddedilir.
+csrf = CSRFProtect(app)
+
 # Kapak fotoğrafları static/uploads klasörüne kaydedilir (en fazla 3 MB).
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
 IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
@@ -38,6 +42,15 @@ app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 CATEGORIES = ["Teknoloji", "Eğitim", "Sanat", "Çevre", "Sosyal Sorumluluk"]
+
+# Kapak fotoğrafı olmayan projelerde kategoriye göre çizim gösterilir.
+CATEGORY_IMAGES = {
+    "Teknoloji": "teknoloji.svg",
+    "Eğitim": "egitim.svg",
+    "Sanat": "sanat.svg",
+    "Çevre": "cevre.svg",
+    "Sosyal Sorumluluk": "sosyal.svg",
+}
 
 DONATION_STATUSES = {
     "pending": "Beklemede",
@@ -206,6 +219,7 @@ def inject_user():
         "current_user": g.get("user"),
         "active_panel": session.get("panel", "destekci"),
         "donation_statuses": DONATION_STATUSES,
+        "category_images": CATEGORY_IMAGES,
     }
 
 
@@ -544,6 +558,12 @@ def logout():
 @app.errorhandler(404)
 def not_found(error):
     return render_template("404.html"), error.code
+
+
+@app.errorhandler(CSRFError)
+def csrf_failed(error):
+    flash("Formun süresi doldu. Lütfen sayfayı yenileyip tekrar deneyin.", "error")
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.errorhandler(413)

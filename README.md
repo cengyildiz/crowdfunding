@@ -39,6 +39,8 @@ panelinden giriş yapılır.
 - İki fonlama modeli ve süre bitince bağışların sonuçlandırılması
 - Gemini ile proje açıklamasının özeti ve kısa analizi
 - Kayıt, giriş ve iki ayrı panel
+- Bütün formlarda CSRF koruması (Flask-WTF)
+- Fotoğrafı olmayan projelerde kategoriye göre çizim
 
 ## Fonlama modelleri
 

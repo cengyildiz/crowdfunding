@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Sosyal sorumluluk">
+  <rect width="320" height="200" fill="#fbefea"/>
+  <circle cx="74" cy="150" r="26" fill="#f6ddd3"/>
+  <path d="M120 104 L160 72 L200 104 L200 148 L120 148 Z" fill="#b5562e"/>
+  <path d="M112 108 L160 68 L208 108" fill="none" stroke="#2c2c2a" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M150 124 c0-8 10-11 10-3 c0-8 10-5 10 3 c0 9-10 15-10 15 s-10-6-10-15z" fill="#fbefea"/>
+  <ellipse cx="236" cy="140" rx="14" ry="10" fill="#6b4226"/>
+  <circle cx="226" cy="124" r="5" fill="#6b4226"/>
+  <circle cx="238" cy="120" r="5" fill="#6b4226"/>
+  <circle cx="250" cy="126" r="5" fill="#6b4226"/>
+  <path d="M90 60 c0-6 8-9 8-2 c0-7 8-4 8 2 c0 7-8 12-8 12 s-8-5-8-12z" fill="#d9958f"/>
+</svg>

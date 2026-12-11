@@ -17,6 +17,7 @@ def client(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     database.init_db(reset=True)
     app.config["TESTING"] = True
+    app.config["WTF_CSRF_ENABLED"] = False
     with app.test_client() as client:
         yield client
 

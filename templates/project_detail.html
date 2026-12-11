@@ -65,6 +65,7 @@
 
       {% if project.is_open %}
         <form class="form" method="post" action="{{ url_for('donate', project_id=project.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label for="amount">Bağış tutarı (₺)</label>
           <div class="amounts">
             {% for value in [100, 250, 500, 1000] %}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Teknoloji">
+  <rect width="320" height="200" fill="#eef3f6"/>
+  <circle cx="250" cy="48" r="26" fill="#dde7ee"/>
+  <rect x="98" y="58" width="124" height="80" rx="6" fill="#2c3e50"/>
+  <rect x="106" y="66" width="108" height="64" rx="2" fill="#eef6f3"/>
+  <path d="M84 138 H236 L228 150 H92 Z" fill="#5f7f9c"/>
+  <rect x="118" y="80" width="40" height="5" rx="2" fill="#1f6f5c"/>
+  <rect x="118" y="92" width="64" height="5" rx="2" fill="#c9d6d0"/>
+  <rect x="118" y="104" width="52" height="5" rx="2" fill="#c9d6d0"/>
+  <path d="M188 108 Q198 92 210 96 Q206 112 192 114 Z" fill="#1f6f5c"/>
+  <path d="M194 112 L204 100" stroke="#eef6f3" stroke-width="1.5"/>
+  <path d="M60 170 Q160 160 260 170" fill="none" stroke="#dde7ee" stroke-width="3"/>
+</svg>

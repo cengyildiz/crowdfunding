@@ -5,6 +5,7 @@
   <h1>Kayıt ol</h1>
   <p class="muted">Aynı hesapla hem bağış yapabilir hem de kendi projenizi açabilirsiniz.</p>
   <form method="post" action="{{ url_for('register') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="name">Ad soyad</label>
     <input type="text" id="name" name="name" value="{{ form.name }}">
     {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}

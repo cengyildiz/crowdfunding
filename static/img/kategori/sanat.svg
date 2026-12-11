@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Sanat">
+  <rect width="320" height="200" fill="#f6eef4"/>
+  <circle cx="252" cy="150" r="28" fill="#ecdcea"/>
+  <rect x="100" y="84" width="120" height="70" rx="4" fill="#2c2c2a"/>
+  <path d="M100 64 L216 48 L220 66 L104 82 Z" fill="#2c2c2a"/>
+  <path d="M116 62 L128 78 M140 58 L152 74 M164 55 L176 71 M188 52 L200 68" stroke="#f6eef4" stroke-width="7"/>
+  <circle cx="160" cy="119" r="20" fill="none" stroke="#f6eef4" stroke-width="3"/>
+  <path d="M154 109 L172 119 L154 129 Z" fill="#d9958f"/>
+  <circle cx="72" cy="56" r="6" fill="#d9958f"/>
+  <circle cx="90" cy="40" r="4" fill="#e0b84f"/>
+</svg>

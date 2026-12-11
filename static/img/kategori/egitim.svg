@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Eğitim">
+  <rect width="320" height="200" fill="#fbf4e6"/>
+  <circle cx="70" cy="52" r="24" fill="#f5e6c8"/>
+  <rect x="96" y="128" width="128" height="18" rx="3" fill="#b5562e"/>
+  <rect x="104" y="110" width="116" height="18" rx="3" fill="#1f6f5c"/>
+  <rect x="98" y="92" width="122" height="18" rx="3" fill="#e0b84f"/>
+  <rect x="96" y="128" width="10" height="18" fill="#9c4826"/>
+  <rect x="104" y="110" width="10" height="18" fill="#185a4a"/>
+  <rect x="98" y="92" width="10" height="18" fill="#c9a03f"/>
+  <path d="M160 92 L160 60 L196 70 L160 80" fill="#5f7f9c"/>
+  <rect x="158" y="58" width="3" height="34" fill="#2c3e50"/>
+  <rect x="80" y="146" width="160" height="6" rx="3" fill="#e8d9b8"/>
+</svg>
