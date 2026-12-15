@@ -25,7 +25,7 @@
 
     <label for="cover_image">Kapak fotoğrafı</label>
     {% if project.cover_image %}
-      <img class="detail-image" src="{{ url_for('static', filename='uploads/' ~ project.cover_image) }}" alt="">
+      <img class="detail-image" src="{{ cover_url(project) }}" alt="">
     {% endif %}
     <input type="file" id="cover_image" name="cover_image" accept=".jpg,.jpeg,.png,.webp">
     <p class="hint">Yeni bir fotoğraf seçerseniz eskisinin yerine geçer.</p>

@@ -5,9 +5,7 @@
 
 <div class="detail">
   <div>
-    {% if project.cover_image %}
-      <img class="detail-image" src="{{ url_for('static', filename='uploads/' ~ project.cover_image) }}" alt="">
-    {% endif %}
+    <img class="detail-image" src="{{ cover_url(project) }}" alt="{{ project.title }}">
     <h1>{{ project.title }}</h1>
     <p class="muted">{{ project.category }} · {{ project.owner_name }}</p>
     {% if is_owner %}

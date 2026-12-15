@@ -1,9 +1,5 @@
 <a class="card" href="{{ url_for('project_detail', project_id=project.id) }}">
-  {% if project.cover_image %}
-    <img class="card-image" src="{{ url_for('static', filename='uploads/' ~ project.cover_image) }}" alt="">
-  {% else %}
-    <img class="card-image" src="{{ url_for('static', filename='img/kategori/' ~ category_images.get(project.category, 'teknoloji.svg')) }}" alt="{{ project.category }}">
-  {% endif %}
+  <img class="card-image" src="{{ cover_url(project) }}" alt="{{ project.title }}">
   <div class="card-body">
     <h3>{{ project.title }}</h3>
     <p class="card-owner">{{ project.owner_name }}</p>

@@ -158,7 +158,36 @@ SAMPLE_PROJECTS = [
         "flexible",
         -20,
     ),
+    # Filistin için eklenen örnek proje (ID'si 9 olur; testlerdeki 7 ve 8 değişmez).
+    (
+        "Ayşe Şahin",
+        "Gazze'ye Kışlık Yardım",
+        "Gazze'de çadırlarda yaşayan ailelere battaniye, mont ve ısıtıcı ulaştırıyoruz.",
+        "Kış aylarında Gazze'de binlerce aile çadırlarda yaşıyor. Toplanan tutarla "
+        "battaniye, çocuklar için kışlık mont ve güvenli çadır ısıtıcısı alınacak ve "
+        "bölgede çalışan yardım kuruluşları aracılığıyla ailelere ulaştırılacaktır. "
+        "Her 1.500 TL bir aileye bir kış paketi sağlar.",
+        "Sosyal Sorumluluk",
+        100000,
+        "flexible",
+        20,
+    ),
 ]
+
+# Örnek projelerin fotoğrafları (static/img/projeler klasöründe). Dosya yoksa
+# proje kategorisinin çizimiyle gösterilir.
+SAMPLE_IMAGES = {
+    "Akıllı Sulama Sistemi": "akilli-sulama.jpg",
+    "Köy Okuluna Kütüphane": "koy-kutuphane.jpg",
+    "Bağımsız Kısa Film: Sessiz Liman": "kisa-film.jpg",
+    "Geri Dönüştürülmüş Plastikten Sırt Çantası": "sirt-cantasi.jpg",
+    "Sokak Hayvanları İçin Kış Barınakları": "hayvan-barinak.jpg",
+    "Kampüs Ders Notu Paylaşım Uygulaması": "ders-notu.jpg",
+    "Gazze'ye Kışlık Yardım": "gazze-kislik.jpg",
+    "Mahalle Bostanı": "mahalle-bostani.jpg",
+    "Gençler İçin Kodlama Atölyesi": "kodlama-atolyesi.jpg",
+}
+IMAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "img", "projeler")
 
 # (proje başlığı, bağışçı adı, hesabı var mı, tutar, mesaj)
 SAMPLE_DONATIONS = [
@@ -175,6 +204,10 @@ SAMPLE_DONATIONS = [
     ("Sokak Hayvanları İçin Kış Barınakları", "Mert Aydın", True, 4000, None),
     ("Sokak Hayvanları İçin Kış Barınakları", "Zeynep Kaya", True, 2500, None),
     ("Kampüs Ders Notu Paylaşım Uygulaması", "Burak Çelik", True, 3000, None),
+    ("Gazze'ye Kışlık Yardım", "Elif Yılmaz", True, 15000, "Kalbimiz sizinle."),
+    ("Gazze'ye Kışlık Yardım", "Anonim", False, 20000, None),
+    ("Gazze'ye Kışlık Yardım", "Burak Çelik", True, 7500, None),
+    ("Gazze'ye Kışlık Yardım", "Zeynep Kaya", True, 5000, "Çocuklar üşümesin."),
     ("Mahalle Bostanı", "Elif Yılmaz", True, 6000, None),
     ("Mahalle Bostanı", "Ayşe Şahin", True, 4000, "Komşu olarak destekliyorum."),
     ("Gençler İçin Kodlama Atölyesi", "Can Demir", True, 9000, None),
@@ -246,6 +279,17 @@ def add_missing_columns(conn):
     conn.commit()
 
 
+def add_sample_images(conn):
+    """Fotoğrafı olmayan örnek projelere klasördeki fotoğraflarını bağlar."""
+    for title, filename in SAMPLE_IMAGES.items():
+        if os.path.exists(os.path.join(IMAGE_DIR, filename)):
+            conn.execute(
+                "UPDATE projects SET cover_image = ? WHERE title = ? AND cover_image IS NULL",
+                ("img/projeler/" + filename, title),
+            )
+    conn.commit()
+
+
 def init_db(reset=False):
     """Tabloları oluşturur. Veritabanı boşsa örnek verileri yükler."""
     if reset and os.path.exists(DB_PATH):
@@ -255,6 +299,7 @@ def init_db(reset=False):
     add_missing_columns(conn)
     if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         seed(conn)
+    add_sample_images(conn)
     conn.close()
 
 

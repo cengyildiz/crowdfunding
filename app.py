@@ -200,6 +200,16 @@ def save_cover_image(file):
     return filename
 
 
+def cover_url(project):
+    """Projenin görselinin adresi: yüklenen fotoğraf, örnek fotoğraf ya da kategori çizimi."""
+    cover = project["cover_image"]
+    if cover and cover.startswith("img/"):
+        return url_for("static", filename=cover)  # örnek projelerin fotoğrafları
+    if cover:
+        return url_for("static", filename="uploads/" + cover)
+    return url_for("static", filename="img/kategori/" + CATEGORY_IMAGES.get(project["category"], "teknoloji.svg"))
+
+
 @app.before_request
 def load_user():
     settle_finished_projects()
@@ -220,6 +230,7 @@ def inject_user():
         "active_panel": session.get("panel", "destekci"),
         "donation_statuses": DONATION_STATUSES,
         "category_images": CATEGORY_IMAGES,
+        "cover_url": cover_url,
     }
 
 
