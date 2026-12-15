@@ -20,3 +20,32 @@ def test_summary_is_saved_and_api_called_once(client, monkeypatch):
     assert "Bütçe dağılımını ekleyin." in html
     client.get("/projeler/1")
     assert len(calls) == 1
+
+
+def test_fallback_model_is_used_when_first_fails(monkeypatch):
+    import ai
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    asked = []
+
+    def fake_ask(model, prompt, api_key):
+        asked.append(model)
+        return None if model == ai.DEFAULT_MODEL else {"ozet": "Yedek modelden özet."}
+
+    monkeypatch.setattr(ai, "ask_model", fake_ask)
+    assert ai.analyze_project("Test", 1000, "Açıklama")["ozet"] == "Yedek modelden özet."
+    assert asked == [ai.DEFAULT_MODEL, ai.FALLBACK_MODEL]
+
+
+def test_wrong_key_does_not_try_fallback(monkeypatch):
+    import ai
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    asked = []
+
+    def fake_ask(model, prompt, api_key):
+        asked.append(model)
+        return "stop"
+
+    monkeypatch.setattr(ai, "ask_model", fake_ask)
+    assert ai.analyze_project("Test", 1000, "Açıklama") is None
+    assert len(asked) == 1

@@ -11,9 +11,10 @@ import urllib.request
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-flash-latest"
-# Model önce "düşündüğü" için yanıt 20 saniyeyi geçebiliyor; sonuç veritabanına
+FALLBACK_MODEL = "gemini-flash-lite-latest"
+# Model önce "düşündüğü" için yanıt 20 saniyeyi geçebiliyor (iki model en fazla 90 sn); sonuç veritabanına
 # kaydedildiğinden bu bekleme her proje için yalnızca bir kez yaşanır.
-TIMEOUT_SECONDS = 60
+TIMEOUT_SECONDS = 45
 
 PROMPT = """Aşağıda bir kitle fonlama projesinin açıklaması var.
 Yanıtı yalnızca şu JSON biçiminde, Türkçe ver:
@@ -40,11 +41,27 @@ def analyze_project(title, goal, description):
         print("Gemini: GEMINI_API_KEY bulunamadı (.env dosyasını kontrol edin).", flush=True)
         return None
 
-    model = os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+    prompt = PROMPT.format(title=title, goal=goal, description=description)
+    # Model yoğun olduğunda (503) ya da geç yanıt verdiğinde yedek model denenir.
+    for model in model_list():
+        result = ask_model(model, prompt, api_key)
+        if result == "stop":
+            return None
+        if result:
+            return result
+    return None
+
+
+def model_list():
+    """Denenecek modeller: .env'de seçilen (yoksa varsayılan) ve yedek model."""
+    models = [os.environ.get("GEMINI_MODEL", DEFAULT_MODEL), FALLBACK_MODEL]
+    return list(dict.fromkeys(models))  # aynı model iki kez denenmesin
+
+
+def ask_model(model, prompt, api_key):
+    """Tek bir modele istek gönderir. Sözlük, None (yedek denenebilir) ya da "stop" döner."""
     body = {
-        "contents": [
-            {"parts": [{"text": PROMPT.format(title=title, goal=goal, description=description)}]}
-        ],
+        "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }
     request = urllib.request.Request(
@@ -59,18 +76,19 @@ def analyze_project(title, goal, description):
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         result = json.loads(text)
     except urllib.error.HTTPError as error:
-        # Hatanın nedeni terminalde görünsün (ör. 400 geçersiz anahtar, 429 kota doldu)
+        # Hatanın nedeni sunucu kayıtlarında görünsün (ör. 400 geçersiz anahtar, 503 model yoğun)
         detail = error.read().decode("utf-8", "replace")[:300]
-        print(f"Gemini: HTTP {error.code} hatası: {detail}", flush=True)
-        return None
+        print(f"Gemini ({model}): HTTP {error.code} hatası: {detail}", flush=True)
+        # Anahtar hatalıysa başka model denemenin anlamı yok
+        return "stop" if error.code in (400, 401, 403) else None
     except (urllib.error.URLError, TimeoutError) as error:
-        print(f"Gemini: bağlantı kurulamadı: {error}", flush=True)
+        print(f"Gemini ({model}): bağlantı kurulamadı: {error}", flush=True)
         return None
     except (KeyError, IndexError, ValueError) as error:
-        print(f"Gemini: yanıt okunamadı: {error!r}", flush=True)
+        print(f"Gemini ({model}): yanıt okunamadı: {error!r}", flush=True)
         return None
 
     if not isinstance(result, dict) or not result.get("ozet"):
-        print("Gemini: yanıtta özet alanı yok.", flush=True)
+        print(f"Gemini ({model}): yanıtta özet alanı yok.", flush=True)
         return None
     return result
