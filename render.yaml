@@ -5,7 +5,8 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
+    # Gemini yanıtı 30 saniyeyi geçebildiği için isteğin kesilmemesi adına süre uzatıldı
+    startCommand: gunicorn app:app --timeout 120
     envVars:
       - key: FONDEEP_SECRET_KEY
         generateValue: true
