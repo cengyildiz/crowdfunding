@@ -28,7 +28,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 load_dotenv()
 
 from ai import analyze_project  # noqa: E402  (load_dotenv'den sonra gelmeli)
-from database import connect, init_db  # noqa: E402
+from database import DEMO_EMAILS, connect, init_db  # noqa: E402
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FONDEEP_SECRET_KEY", "gelistirme-anahtari")
@@ -427,6 +427,11 @@ def record_failed_login(email):
     return MAX_LOGIN_ATTEMPTS - failures
 
 
+def is_demo_account(email):
+    """Herkese açık ortak demo hesaplarından biri mi?"""
+    return (email or "").strip().lower() in DEMO_EMAILS
+
+
 def clear_failed_logins(email):
     db = get_db()
     db.execute("DELETE FROM login_attempts WHERE email = ?", (email,))
@@ -558,7 +563,10 @@ def login():
         password = request.form.get("password", "")
         # Kilit, kayıtlı olup olmamasına bakılmadan her e-posta adresine uygulanır;
         # böylece kilit mesajından hangi adreslerin kayıtlı olduğu anlaşılamaz.
-        minutes = lock_remaining_minutes(email)
+        # Demo hesapların şifresi zaten herkese açık; kilitlemek yalnızca sunum
+        # sırasında başkalarının bu hesaplara girmesini engellerdi.
+        demo = is_demo_account(email)
+        minutes = 0 if demo else lock_remaining_minutes(email)
         if minutes:
             flash(
                 f"Çok fazla hatalı giriş denemesi yapıldı. {minutes} dakika sonra tekrar deneyin.",
@@ -568,7 +576,7 @@ def login():
 
         user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if user is None or not check_password_hash(user["password_hash"], password):
-            remaining = record_failed_login(email)
+            remaining = MAX_LOGIN_ATTEMPTS if demo else record_failed_login(email)
             if remaining == 0:
                 flash(
                     f"Çok fazla hatalı giriş denemesi yapıldı. Hesap {LOCK_MINUTES} dakika "
@@ -777,9 +785,17 @@ def profile():
     form = {"name": g.user["name"], "email": g.user["email"]}
     errors = {}
     password_errors = {}
+    demo = is_demo_account(g.user["email"])
 
     if request.method == "POST":
         action = request.form.get("action")
+        if demo:
+            # Ortak demo hesabının bilgileri değişirse diğer herkes hesaba giremez
+            # ya da sunumda değiştirilmiş bir ad görünür.
+            if action not in ("profile", "password"):
+                abort(400)
+            flash("Bu ortak bir demo hesabıdır; ad, e-posta ve şifre değiştirilemez.", "error")
+            return redirect(url_for("profile")), 303
         if action == "profile":
             form["name"] = request.form.get("name", "").strip()
             form["email"] = request.form.get("email", "").strip().lower()
@@ -822,6 +838,7 @@ def profile():
 
     return render_template(
         "profile.html",
+        demo=demo,
         form=form,
         errors=errors,
         password_errors=password_errors,
