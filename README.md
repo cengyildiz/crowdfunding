@@ -43,8 +43,6 @@ panelinden giriş yapılır.
 - Oturum zaman aşımı: 30 dakika işlem yapılmazsa oturum kapanır
   (`FONDEEP_SESSION_MINUTES` ile değiştirilebilir); oturum çerezi HttpOnly ve SameSite=Lax
 - Profil sayfası: ad, e-posta ve şifre güncelleme (mevcut şifre sorulur)
-- E-posta doğrulama: kayıttan sonra gönderilen bağlantı açılmadan giriş yapılamaz;
-  e-posta değişikliği de yeni adres doğrulanınca geçerli olur
 - Fotoğrafı olmayan projelerde kategoriye göre çizim
 
 ## Fonlama modelleri
@@ -67,17 +65,6 @@ veritabanına yazılır, böylece her açılışta yeniden istenmez. Açıklama 
 2. `.env.example` dosyasını `.env` adıyla kopyalayıp anahtarı yazın.
 
 Anahtar yoksa site yine çalışır, yalnızca özet bölümü boş kalır.
-
-## E-posta doğrulama
-
-Yeni kayıtlar, e-postalarına gelen bağlantıyı açana kadar giriş yapamaz. E-posta
-göndermek için `.env` dosyasına SMTP ayarlarını yazın (`.env.example` içinde örneği var;
-Gmail için Google hesabından bir "uygulama şifresi" alınmalıdır). Render'da aynı değerler
-ortam değişkeni olarak girilir.
-
-`MAIL_SERVER` boşsa e-posta gönderilmez, doğrulama bağlantısı `python app.py`'nin çalıştığı
-terminale yazdırılır; site kendi bilgisayarınızda bu şekilde denenebilir. Örnek hesaplar
-doğrulanmış olarak gelir.
 
 ## Testler
 

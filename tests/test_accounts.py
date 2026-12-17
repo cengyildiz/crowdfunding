@@ -1,4 +1,4 @@
-from conftest import login, verify_link
+from conftest import login
 
 
 def test_wrong_password(client):
@@ -18,7 +18,7 @@ def test_dashboard_requires_login(client):
     assert "Bu sayfayı görmek için giriş yapmalısınız." in html
 
 
-def test_register_creates_account_and_logs_in_after_verification(client, count, outbox):
+def test_register_creates_account_and_logs_in(client, count):
     before = count("users")
     html = client.post(
         "/kayit",
@@ -27,8 +27,7 @@ def test_register_creates_account_and_logs_in_after_verification(client, count, 
     ).get_data(as_text=True)
     assert count("users") == before + 1
     assert "Hesabınız oluşturuldu." in html
-    assert outbox[0]["to"] == "yeni@fondeep.com"
-    client.get(verify_link(outbox[0]))
+    client.get("/cikis")
     assert "Bağışlarım" in login(client, email="yeni@fondeep.com", password="123456")
 
 
