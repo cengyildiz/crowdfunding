@@ -37,8 +37,14 @@ csrf = CSRFProtect(app)
 
 # Oturum güvenliği: belirli bir süre işlem yapılmazsa oturum kapanır.
 SESSION_IDLE_MINUTES = int(os.environ.get("FONDEEP_SESSION_MINUTES", "30"))
+# "Beni hatırla" seçilirse oturum, işlem yapılmasa da bu kadar gün açık kalır.
+REMEMBER_DAYS = 30
+# Oturum kapanmadan bu kadar saniye önce ekranda uyarı çıkar.
+SESSION_WARNING_SECONDS = 120
 app.config.update(
-    PERMANENT_SESSION_LIFETIME=timedelta(minutes=SESSION_IDLE_MINUTES),
+    # Yalnızca "Beni hatırla" oturumları kalıcı çerez kullanır; diğerleri tarayıcı
+    # kapanınca silinir ve ayrıca SESSION_IDLE_MINUTES hareketsizlikte kapanır.
+    PERMANENT_SESSION_LIFETIME=timedelta(days=REMEMBER_DAYS),
     SESSION_COOKIE_HTTPONLY=True,  # çerez JavaScript ile okunamaz
     SESSION_COOKIE_SAMESITE="Lax",  # başka sitelerden gelen POST isteklerinde çerez gönderilmez
     # Render HTTPS ile yayın yapar; orada çerez yalnızca HTTPS üzerinden gönderilir.
@@ -238,9 +244,11 @@ def load_user():
         return
 
     # Son işlemden bu yana SESSION_IDLE_MINUTES dakika geçtiyse oturum kapatılır.
+    # "Beni hatırla" oturumlarında bu kontrol yapılmaz.
     now = time.time()
     last_active = session.get("last_active")
-    if last_active is not None and now - last_active > SESSION_IDLE_MINUTES * 60:
+    remember = bool(session.get("remember"))
+    if not remember and last_active is not None and now - last_active > SESSION_IDLE_MINUTES * 60:
         session.clear()
         flash("Uzun süre işlem yapmadığınız için oturumunuz kapatıldı. Lütfen tekrar giriş yapın.", "error")
         return
@@ -251,24 +259,38 @@ def load_user():
     if g.user is None:
         session.clear()
         return
-    if request.endpoint != "static":
-        session.permanent = True
+    # Oturum durumunu soran istek, kullanıcının bir işlemi sayılmaz; yoksa uyarı
+    # penceresinin her kontrolü oturumu uzatırdı.
+    if request.endpoint not in ("static", "session_status"):
+        session.permanent = remember
         session["last_active"] = now
 
 
-def start_session(user_id, panel):
+def start_session(user_id, panel, remember=False):
     """Girişten sonra eski oturumu temizleyip yenisini başlatır."""
     session.clear()
-    session.permanent = True
+    session.permanent = remember
     session["user_id"] = user_id
     session["panel"] = panel
+    session["remember"] = remember
     session["last_active"] = time.time()
+
+
+def session_seconds_left():
+    """Hareketsizlik yüzünden oturumun kapanmasına kalan saniye; "Beni hatırla"da None."""
+    if session.get("remember"):
+        return None
+    last_active = session.get("last_active", time.time())
+    return max(0, int(last_active + SESSION_IDLE_MINUTES * 60 - time.time()))
 
 
 @app.context_processor
 def inject_user():
     return {
         "current_user": g.get("user"),
+        "session_remembered": bool(session.get("remember")),
+        "session_warning_seconds": SESSION_WARNING_SECONDS,
+        "session_seconds_left": session_seconds_left,
         "active_panel": session.get("panel", "destekci"),
         "donation_statuses": DONATION_STATUSES,
         "category_images": CATEGORY_IMAGES,
@@ -507,7 +529,7 @@ def login():
                 flash("E-posta adresi veya şifre hatalı.", "error")
         else:
             clear_failed_logins(email)
-            start_session(user["id"], panel)
+            start_session(user["id"], panel, remember=request.form.get("remember") == "1")
             return redirect(url_for("dashboard"))
     return render_template("login.html", panels=PANELS, active=panel, email=email)
 
@@ -737,7 +759,9 @@ def profile():
                 )
                 db.commit()
                 # Şifre değişince oturum yenilenir.
-                start_session(g.user["id"], session.get("panel", "destekci"))
+                start_session(
+                    g.user["id"], session.get("panel", "destekci"), remember=bool(session.get("remember"))
+                )
                 flash("Şifreniz değiştirildi.", "success")
                 return redirect(url_for("profile"))
         else:
@@ -750,6 +774,25 @@ def profile():
         password_errors=password_errors,
         min_password=MIN_PASSWORD_LENGTH,
     )
+
+
+# --------------------------------------------------------------------------
+# Oturum durumu (zaman aşımı uyarısı için)
+# --------------------------------------------------------------------------
+@app.route("/oturum/durum")
+def session_status():
+    """Oturumun kapanmasına kalan süreyi bildirir; oturumu uzatmaz."""
+    if g.user is None:
+        return {"logged_in": False}
+    return {"logged_in": True, "seconds_left": session_seconds_left()}
+
+
+@app.route("/oturum/uzat", methods=["POST"])
+def extend_session():
+    """Uyarıdaki "Devam et" düğmesi: istek geldiği için last_active zaten yenilendi."""
+    if g.user is None:
+        return {"logged_in": False}, 401
+    return {"logged_in": True, "seconds_left": session_seconds_left()}
 
 
 @app.route("/cikis")

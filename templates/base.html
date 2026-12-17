@@ -44,6 +44,28 @@
       FonDeep · CEN317 Mühendislik Tasarımı dersi projesi · Çukurova Üniversitesi
     </div>
   </footer>
+  {% if current_user and not session_remembered %}
+  <div id="session-warning" class="session-warning" hidden
+       role="alertdialog" aria-modal="true" aria-labelledby="session-warning-title"
+       data-seconds-left="{{ session_seconds_left() }}"
+       data-warning-seconds="{{ session_warning_seconds }}"
+       data-status-url="{{ url_for('session_status') }}"
+       data-extend-url="{{ url_for('extend_session') }}"
+       data-logout-url="{{ url_for('logout') }}"
+       data-login-url="{{ url_for('login') }}"
+       data-csrf="{{ csrf_token() }}">
+    <div class="session-warning-box">
+      <h2 id="session-warning-title">Oturumunuz kapanmak üzere</h2>
+      <p>Bir süredir işlem yapmadınız. Oturumunuz
+        <strong id="session-warning-countdown">2:00</strong> sonra güvenliğiniz için kapatılacak.</p>
+      <div class="session-warning-actions">
+        <button type="button" id="session-warning-continue">Oturuma devam et</button>
+        <button type="button" id="session-warning-logout" class="button-light">Çıkış yap</button>
+      </div>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='session-timeout.js') }}" defer></script>
+  {% endif %}
   <script src="{{ url_for('static', filename='fondeep-enhancements.js') }}" defer></script>
 </body>
 </html>

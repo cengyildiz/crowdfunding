@@ -42,6 +42,10 @@ panelinden giriş yapılır.
 - Bütün formlarda CSRF koruması (Flask-WTF)
 - Oturum zaman aşımı: 30 dakika işlem yapılmazsa oturum kapanır
   (`FONDEEP_SESSION_MINUTES` ile değiştirilebilir); oturum çerezi HttpOnly ve SameSite=Lax
+- Oturum kapanmadan 2 dakika önce uyarı penceresi: "Oturuma devam et" ya da "Çıkış yap";
+  başka sekmede işlem yapıldıysa uyarı çıkmaz
+- "Beni hatırla": işaretlenirse oturum 30 gün açık kalır ve zaman aşımı uygulanmaz;
+  işaretlenmezse oturum çerezi tarayıcı kapanınca silinir
 - Profil sayfası: ad, e-posta ve şifre güncelleme (mevcut şifre sorulur)
 - Kaba kuvvet koruması: 15 dakika içinde 5 hatalı giriş yapılan e-posta adresi
   15 dakika boyunca girişe kapanır; son iki denemede kalan hak gösterilir

@@ -16,6 +16,10 @@
     <input type="email" id="email" name="email" value="{{ email }}" required>
     <label for="password">Şifre</label>
     <input type="password" id="password" name="password" required>
+    <label class="checkbox">
+      <input type="checkbox" name="remember" value="1"> Beni hatırla (30 gün)
+    </label>
+    <p class="hint">Ortak kullanılan bilgisayarlarda bu seçeneği işaretlemeyin.</p>
     <button type="submit">Giriş yap</button>
   </form>
   <p>Hesabınız yok mu? <a href="{{ url_for('register') }}">Kayıt olun</a></p>

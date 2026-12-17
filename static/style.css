@@ -466,3 +466,51 @@ textarea {
 .form-narrow h2 {
   margin-top: 28px;
 }
+
+/* "Beni hatırla" onay kutusu */
+label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+label.checkbox + .hint {
+  margin-top: 2px;
+}
+
+/* Oturum zaman aşımı uyarısı */
+.session-warning {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.session-warning[hidden] {
+  display: none;
+}
+
+.session-warning-box {
+  max-width: 400px;
+  padding: 24px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.session-warning-box h2 {
+  margin-top: 0;
+}
+
+.session-warning-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
