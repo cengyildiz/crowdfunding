@@ -12,7 +12,7 @@ python app.py
 ```
 
 Site http://127.0.0.1:5000 adresinde açılır. Uygulama ilk kez çalıştığında
-`fondeep.db` dosyası oluşturulur ve örnek veriler (6 kullanıcı, 8 proje, 17 bağış)
+`fondeep.db` dosyası oluşturulur ve örnek veriler (6 kullanıcı, 15 proje, 40 bağış)
 yüklenir.
 
 ## Örnek hesaplar
