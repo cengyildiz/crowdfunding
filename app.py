@@ -47,6 +47,12 @@ app.config.update(
 
 MIN_PASSWORD_LENGTH = 6
 
+# Kaba kuvvet koruması: ATTEMPT_WINDOW_MINUTES içinde MAX_LOGIN_ATTEMPTS hatalı
+# giriş yapılırsa hesap LOCK_MINUTES dakika boyunca girişe kapanır.
+MAX_LOGIN_ATTEMPTS = 5
+ATTEMPT_WINDOW_MINUTES = 15
+LOCK_MINUTES = 15
+
 # Kapak fotoğrafları static/uploads klasörüne kaydedilir (en fazla 3 MB).
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
 IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
@@ -314,6 +320,48 @@ def validate_password(password, confirm=None):
     return None
 
 
+def lock_remaining_minutes(email):
+    """Hesap kilitliyse kalan dakikayı (yukarı yuvarlanmış), değilse 0 döndürür."""
+    row = get_db().execute(
+        "SELECT locked_until FROM login_attempts WHERE email = ?", (email,)
+    ).fetchone()
+    if row is None or row["locked_until"] is None:
+        return 0
+    remaining = row["locked_until"] - time.time()
+    return -(-int(remaining) // 60) if remaining > 0 else 0
+
+
+def record_failed_login(email):
+    """Hatalı denemeyi kaydeder; kalan deneme hakkını döndürür (0 ise hesap kilitlendi)."""
+    db = get_db()
+    now = time.time()
+    row = db.execute(
+        "SELECT failures, first_failure FROM login_attempts WHERE email = ?", (email,)
+    ).fetchone()
+    # Süre penceresi geçtiyse ya da eski kilit bittiyse sayım baştan başlar.
+    if row is None or now - row["first_failure"] > ATTEMPT_WINDOW_MINUTES * 60 \
+            or row["failures"] >= MAX_LOGIN_ATTEMPTS:
+        failures, first_failure = 1, now
+    else:
+        failures, first_failure = row["failures"] + 1, row["first_failure"]
+    locked_until = now + LOCK_MINUTES * 60 if failures >= MAX_LOGIN_ATTEMPTS else None
+    db.execute(
+        "INSERT INTO login_attempts (email, failures, first_failure, locked_until)"
+        " VALUES (?, ?, ?, ?)"
+        " ON CONFLICT(email) DO UPDATE SET failures = excluded.failures,"
+        " first_failure = excluded.first_failure, locked_until = excluded.locked_until",
+        (email, failures, first_failure, locked_until),
+    )
+    db.commit()
+    return MAX_LOGIN_ATTEMPTS - failures
+
+
+def clear_failed_logins(email):
+    db = get_db()
+    db.execute("DELETE FROM login_attempts WHERE email = ?", (email,))
+    db.commit()
+
+
 # --------------------------------------------------------------------------
 # Ana sayfa ve proje sayfaları
 # --------------------------------------------------------------------------
@@ -434,10 +482,31 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        # Kilit, kayıtlı olup olmamasına bakılmadan her e-posta adresine uygulanır;
+        # böylece kilit mesajından hangi adreslerin kayıtlı olduğu anlaşılamaz.
+        minutes = lock_remaining_minutes(email)
+        if minutes:
+            flash(
+                f"Çok fazla hatalı giriş denemesi yapıldı. {minutes} dakika sonra tekrar deneyin.",
+                "error",
+            )
+            return render_template("login.html", panels=PANELS, active=panel, email=email), 429
+
         user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if user is None or not check_password_hash(user["password_hash"], password):
-            flash("E-posta adresi veya şifre hatalı.", "error")
+            remaining = record_failed_login(email)
+            if remaining == 0:
+                flash(
+                    f"Çok fazla hatalı giriş denemesi yapıldı. Hesap {LOCK_MINUTES} dakika "
+                    "boyunca girişe kapatıldı.",
+                    "error",
+                )
+            elif remaining <= 2:
+                flash(f"E-posta adresi veya şifre hatalı. Kalan deneme hakkı: {remaining}.", "error")
+            else:
+                flash("E-posta adresi veya şifre hatalı.", "error")
         else:
+            clear_failed_logins(email)
             start_session(user["id"], panel)
             return redirect(url_for("dashboard"))
     return render_template("login.html", panels=PANELS, active=panel, email=email)

@@ -43,6 +43,8 @@ panelinden giriş yapılır.
 - Oturum zaman aşımı: 30 dakika işlem yapılmazsa oturum kapanır
   (`FONDEEP_SESSION_MINUTES` ile değiştirilebilir); oturum çerezi HttpOnly ve SameSite=Lax
 - Profil sayfası: ad, e-posta ve şifre güncelleme (mevcut şifre sorulur)
+- Kaba kuvvet koruması: 15 dakika içinde 5 hatalı giriş yapılan e-posta adresi
+  15 dakika boyunca girişe kapanır; son iki denemede kalan hak gösterilir
 - Fotoğrafı olmayan projelerde kategoriye göre çizim
 
 ## Fonlama modelleri
