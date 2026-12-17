@@ -31,6 +31,11 @@ Bütün örnek hesapların şifresi `fondeep123`.
 Kayıt sayfasından yeni hesap da açılabilir. Aynı hesapla hem destekçi hem girişimci
 panelinden giriş yapılır.
 
+Bu hesaplar herkesin ortak kullandığı demo hesaplarıdır. Diğer kullanıcılar giriş
+yapabilsin diye bu hesaplarda ad, e-posta ve şifre değiştirilemez ve hatalı giriş
+denemeleri hesabı kilitlemez. Profil özelliklerini denemek için kayıt sayfasından
+kendi hesabınızı açın.
+
 ## Özellikler
 
 - Proje listesi, arama ve kategori filtresi
@@ -52,6 +57,8 @@ panelinden giriş yapılır.
 - Profil sayfası: ad, e-posta ve şifre güncelleme (mevcut şifre sorulur)
 - Kaba kuvvet koruması: 15 dakika içinde 5 hatalı giriş yapılan e-posta adresi
   15 dakika boyunca girişe kapanır; son iki denemede kalan hak gösterilir
+- Demo hesap koruması: README'deki ortak hesapların profil bilgileri ve şifresi
+  değiştirilemez, bu hesaplar hatalı denemelerle kilitlenmez
 - Fotoğrafı olmayan projelerde kategoriye göre çizim
 
 ## Fonlama modelleri

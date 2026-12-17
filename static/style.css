@@ -587,3 +587,17 @@ label.checkbox + .hint {
     order: 3;
   }
 }
+
+/* Demo hesaplarda profil formları kilitli görünür */
+fieldset.plain {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.plain:disabled input,
+fieldset.plain:disabled button {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

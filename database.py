@@ -72,6 +72,11 @@ SAMPLE_USERS = [
     ("Burak Çelik", "burak@fondeep.com"),
 ]
 
+# Örnek hesapların e-posta ve şifresi README'de herkese açık yazıyor. Bu hesaplar
+# ortak demo hesabı olduğundan profil bilgileri ve şifreleri değiştirilemez,
+# hatalı giriş denemeleriyle de kilitlenmez (bkz. app.py).
+DEMO_EMAILS = frozenset(email for _, email in SAMPLE_USERS)
+
 # (sahip, başlık, kısa açıklama, açıklama, kategori, hedef, fonlama modeli, kalan gün)
 SAMPLE_PROJECTS = [
     (

@@ -3,7 +3,14 @@
 {% block content %}
 <div class="form form-narrow">
   <h1>Profilim</h1>
+  {% if demo %}
+  <p class="message message-info">Bu, herkesin ortak kullandığı bir demo hesabıdır. Diğer kullanıcılar
+  giriş yapabilsin diye ad, e-posta ve şifre değiştirilemez. Kendi hesabınızı oluşturmak için
+  <a href="{{ url_for('register') }}">kayıt olun</a>.</p>
+  {% else %}
   <p class="muted">Ad, e-posta ve şifrenizi buradan güncelleyebilirsiniz.</p>
+  {% endif %}
+  <fieldset class="plain"{% if demo %} disabled{% endif %}>
 
   <h2>Profil bilgileri</h2>
   <form method="post" action="{{ url_for('profile') }}" novalidate>
@@ -37,5 +44,6 @@
 
     <button type="submit">Şifreyi değiştir</button>
   </form>
+  </fieldset>
 </div>
 {% endblock %}
