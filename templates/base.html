@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}FonDeep{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <!-- FONDEEP-UI-V2 -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='fondeep-enhancements.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='fondeep-v3.css') }}">
 </head>
 <body>
   <header class="header">
@@ -12,6 +15,8 @@
       <a class="logo" href="{{ url_for('index') }}">Fon<span>Deep</span></a>
       <nav class="menu">
         <a href="{{ url_for('projects') }}">Projeler</a>
+        <!-- FONDEEP-FAV-V3 -->
+        {% if current_user %}<a class="fd-top-favorite" href="{{ url_for('favorites') }}">♥ Favorilerim</a>{% endif %}
         <a href="{{ url_for('create_project') }}">Proje başlat</a>
         {% if current_user %}
           <a href="{{ url_for('dashboard') }}">{{ current_user.name }}</a>
@@ -38,5 +43,6 @@
       FonDeep · CEN317 Mühendislik Tasarımı dersi projesi · Çukurova Üniversitesi
     </div>
   </footer>
+  <script src="{{ url_for('static', filename='fondeep-enhancements.js') }}" defer></script>
 </body>
 </html>

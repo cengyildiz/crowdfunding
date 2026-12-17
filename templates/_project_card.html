@@ -1,10 +1,20 @@
+<!-- FONDEEP-FAV-V3 -->
+<div class="fd-card-shell">
 <a class="card" href="{{ url_for('project_detail', project_id=project.id) }}">
-  <img class="card-image" src="{{ cover_url(project) }}" alt="{{ project.title }}">
+  <img class="card-image" loading="lazy" decoding="async" src="{{ cover_url(project) }}" alt="{{ project.title }}">
   <div class="card-body">
+    <!-- FONDEEP-UI-V2 -->
+    <div class="fd-card-meta">
+      {% if project.is_open %}
+        <span class="fd-status fd-status-open">● Devam ediyor</span>
+      {% else %}
+        <span class="fd-status fd-status-ended">{{ project.status }}</span>
+      {% endif %}
+    </div>
     <h3>{{ project.title }}</h3>
     <p class="card-owner">{{ project.owner_name }}</p>
     <p class="card-text">{{ project.short_desc }}</p>
-    <div class="bar"><span style="width: {{ project.bar_percent }}%"></span></div>
+    <div class="bar" role="progressbar" aria-label="Fonlama ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ project.bar_percent }}"><span style="width: {{ project.bar_percent }}%"></span></div>
     <p class="card-numbers">
       <strong>{{ project.raised|tl }}</strong> toplandı · %{{ project.percent }}
       <span class="right">
@@ -13,3 +23,13 @@
     </p>
   </div>
 </a>
+{% if current_user %}
+<form class="fd-fav-form" method="post" action="{{ url_for('toggle_favorite', project_id=project.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+  <button class="fd-fav-button" type="submit" aria-label="{{ 'Favorilerden çıkar' if project.id in favorite_ids else 'Favorilere ekle' }}" aria-pressed="{{ 'true' if project.id in favorite_ids else 'false' }}" title="{{ 'Favorilerden çıkar' if project.id in favorite_ids else 'Favorilere ekle' }}">{{ '♥' if project.id in favorite_ids else '♡' }}</button>
+</form>
+{% else %}
+<a class="fd-fav-login" href="{{ url_for('login') }}" title="Favorilere eklemek için giriş yap" aria-label="Favorilere eklemek için giriş yap">♡</a>
+{% endif %}
+</div>

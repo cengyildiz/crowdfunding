@@ -251,11 +251,18 @@ def login_required(view):
 @app.route("/")
 def index():
     projects = load_projects()
+    # FONDEEP-HOME-FILTER-V2: kategori secimini yalnizca ana sayfa icin uygula.
+    selected_category = request.args.get("kategori", "").strip()
+    if selected_category not in CATEGORIES:
+        selected_category = ""
+    if selected_category:
+        projects = [project for project in projects if project["category"] == selected_category]
     # Süresi devam edenler, bitişi en yakın olandan başlayarak sıralanır.
     active = sorted((p for p in projects if p["is_open"]), key=lambda p: p["days_left"])
     finished = [p for p in projects if not p["is_open"]]
     return render_template(
         "index.html",
+        selected_category=selected_category,
         active=active,
         finished=finished,
         categories=CATEGORIES,
@@ -585,6 +592,10 @@ def too_large(error):
 
 # Uygulama ilk kez çalıştığında tablolar oluşturulur ve örnek veriler yüklenir.
 init_db()
+
+# FONDEEP-FAV-V3 — routes use the existing login, database and CSRF protection.
+from fondeep_favorites import install_favorites
+install_favorites(app, get_db, login_required, load_projects)
 
 if __name__ == "__main__":
     app.run(debug=True)

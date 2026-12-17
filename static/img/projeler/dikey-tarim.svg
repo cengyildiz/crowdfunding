@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" role="img" aria-label="DİKEY TARIM">
+<defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#23684D"/><stop offset="1" stop-color="#152935"/></linearGradient></defs>
+<rect width="1200" height="750" fill="url(#grad)"/><circle cx="1140" cy="35" r="340" fill="#7DAE6E" opacity=".13"/><circle cx="-80" cy="750" r="310" fill="#DFE8A1" opacity=".08"/>
+<path d="M0 655Q370 595 625 700T1200 655V750H0" fill="#7DAE6E" opacity=".13"/>
+<rect x="720" y="250" width="330" height="370" rx="35" fill="#DFE8A1" opacity=".25"/><g stroke="#DFE8A1" stroke-width="15"><line x1="720" y1="350" x2="1050" y2="350"/><line x1="720" y1="470" x2="1050" y2="470"/><line x1="720" y1="590" x2="1050" y2="590"/></g><path d="M780 345q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M875 345q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M970 345q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M780 465q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M875 465q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M970 465q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M780 585q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M875 585q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/><path d="M970 585q-72 -86 -42 -126q75 12 42 126q48 -100 96 -108q-6 94 -96 108" fill="#7DAE6E"/>
+<rect x="65" y="102" width="65" height="9" rx="4" fill="#7DAE6E"/>
+<text x="65" y="180" fill="#DFE8A1" font-family="Arial,sans-serif" font-size="33" font-weight="bold" letter-spacing="2">KÜÇÜK ALANDA</text>
+<text x="65" y="239" fill="#ffffff" font-family="Arial,sans-serif" font-size="38" font-weight="bold">DİKEY TARIM</text>
+<text x="65" y="665" fill="#DFE8A1" font-family="Arial,sans-serif" font-size="22" opacity=".82">FonDeep · Örnek kampanya</text>
+</svg>

@@ -1,0 +1,73 @@
+/* FONDEEP-UI-V2 */
+/* Var olan yesil/turuncu FonDeep temasini koruyan guvenli arayuz katmani. */
+:root { --fd-green:#1f6f5c; --fd-green-dark:#185a4a; --fd-orange:#b5562e; --fd-border:#e1e8e4; --fd-muted:#60706b; }
+html { scroll-behavior:smooth; }
+body { background:#fcfdfc; }
+* { box-sizing:border-box; }
+button, .button, a, input, select, textarea { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+:focus-visible { outline:3px solid #d18c54; outline-offset:3px; }
+.header { background:rgba(255,255,255,.97); border-bottom-color:var(--fd-border); }
+.header-inner { min-height:64px; height:auto; }
+.logo { font-size:23px; letter-spacing:-.7px; }
+.menu a { font-weight:500; }
+.menu a:hover { color:var(--fd-green); }
+.main { padding-top:32px; }
+h1 { font-size:clamp(24px,3vw,31px); letter-spacing:-.55px; }
+h2 { letter-spacing:-.25px; }
+.section-title { gap:12px; flex-wrap:wrap; align-items:center; }
+.card { overflow:hidden; border-color:var(--fd-border); border-radius:12px; box-shadow:0 4px 16px rgba(17,55,42,.045); }
+.card:hover { box-shadow:0 13px 30px rgba(17,55,42,.13); transform:translateY(-3px); border-color:#bad8cd; }
+.card-image { background:#eef3ef; }
+.card-body { padding:15px 16px 17px; }
+.card h3 { font-size:17px; line-height:1.35; }
+.card-text { line-height:1.55; }
+.fd-card-meta { margin-bottom:10px; }
+.fd-status { display:inline-block; border-radius:99px; padding:4px 10px; font-size:11px; font-weight:700; letter-spacing:.1px; line-height:1.4; }
+.fd-status-open { color:#136448; background:#e6f5ec; }
+.fd-status-ended { color:#75541c; background:#faf0dc; }
+.bar { height:8px; border-radius:99px; overflow:hidden; }
+.bar span { border-radius:99px; }
+.search { align-items:stretch; flex-wrap:wrap; }
+.search input, .search select { min-width:150px; }
+.search button { padding-inline:22px; }
+input[type="text"],input[type="search"],input[type="email"],input[type="password"],input[type="number"],input[type="date"],input[type="file"],select,textarea { border:1px solid #cbd6d0; border-radius:7px; min-height:42px; background:#fff; }
+input[type="file"] { width:100%; padding:9px; }
+input:focus,select:focus,textarea:focus { border-color:var(--fd-green); box-shadow:0 0 0 3px rgba(31,111,92,.1); outline:none; }
+button, .button { border-radius:7px; font-weight:600; }
+.button-light { border-color:#bfd7cc; }
+.note,.summary-box,.side-box { border-radius:9px; }
+.side-box { border-color:var(--fd-border); background:white; }
+.detail-image { border-radius:10px; }
+.table { width:100%; }
+.fd-table-scroll { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.fd-table-scroll table { min-width:540px; }
+.fd-empty { padding:32px 22px; border:1px dashed #b8d0c4; border-radius:12px; background:#f5faf7; text-align:center; }
+.fd-empty p { color:#60706b; }
+.fd-image-preview { margin-top:10px; border:1px dashed #c6d7ce; background:#f7faf8; border-radius:10px; padding:12px; }
+.fd-image-preview img { display:block; max-width:100%; width:260px; height:170px; object-fit:cover; border-radius:8px; margin:8px 0; }
+.fd-image-preview p { margin:0; color:#4c6055; font-size:13px; }
+.fd-image-preview[hidden] { display:none !important; }
+.fd-file-error { color:#a12727!important; font-weight:600; }
+.fd-mobile-toggle { display:none; border-radius:8px; padding:8px 10px; background:white; color:var(--fd-green)!important; }
+.fd-mobile-toggle:hover { color:white!important; }
+.footer { background:white; border-top-color:var(--fd-border); }
+@media (max-width:800px) {
+ .container { padding-left:16px; padding-right:16px; }
+ .main { padding-top:24px; }
+ .header-inner { padding:12px 16px; }
+ .search { display:grid; grid-template-columns:1fr; gap:10px; }
+ .search input,.search select,.search button { width:100%; min-width:0; }
+ .fd-mobile-toggle { display:inline-flex; gap:8px; align-items:center; justify-content:center; }
+ .header-inner { display:flex; }
+ .header .menu { display:none; flex-basis:100%; width:100%; flex-direction:column; gap:0; padding:8px 0 4px; }
+ .header .menu.fd-menu-open { display:flex; }
+ .header .menu a { display:block; margin:0; padding:11px 12px; border-bottom:1px solid #f0f3f1; }
+ .header .menu .button { margin-top:8px; text-align:center; }
+ .card { margin-bottom:16px; }
+ .grid { column-count:1; }
+ .section-title { align-items:baseline; }
+ .welcome { gap:15px; }
+ .welcome-image { max-width:100%; }
+}
+@media (min-width:540px) and (max-width:800px) { .grid { column-count:2; column-gap:14px; } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*:before,*:after { transition:none!important; } }
