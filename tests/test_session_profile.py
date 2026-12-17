@@ -13,60 +13,6 @@ def fetch_one(sql, params=()):
         conn.close()
 
 
-# --- Rol tabanlı erişim -----------------------------------------------------
-def test_admin_account_exists(count):
-    assert count("users", "role = 'admin'") == 1
-
-
-def test_guest_cannot_open_admin_panel(client):
-    response = client.get("/yonetim")
-    assert response.status_code == 302
-    assert "/giris" in response.headers["Location"]
-
-
-def test_normal_user_gets_403_on_admin_pages(client, count):
-    login(client)
-    assert client.get("/yonetim").status_code == 403
-    before = count("projects")
-    assert client.post("/yonetim/proje/1/sil").status_code == 403
-    assert client.post("/yonetim/kullanici/1/rol", data={"role": "admin"}).status_code == 403
-    assert count("projects") == before
-    assert count("users", "role = 'admin'") == 1
-
-
-def test_admin_can_open_panel_and_delete_project(client, count):
-    login(client, email=database.ADMIN_EMAIL)
-    html = client.get("/yonetim").get_data(as_text=True)
-    assert "Yönetim paneli" in html
-    before = count("projects")
-    client.post("/yonetim/proje/1/sil", follow_redirects=True)
-    assert count("projects") == before - 1
-    assert count("donations", "project_id = 1") == 0
-
-
-def test_admin_can_promote_user_but_not_remove_last_admin(client, count):
-    login(client, email=database.ADMIN_EMAIL)
-    admin_id = fetch_one("SELECT id FROM users WHERE email = ?", (database.ADMIN_EMAIL,))[0]
-    html = client.post(
-        f"/yonetim/kullanici/{admin_id}/rol", data={"role": "user"}, follow_redirects=True
-    ).get_data(as_text=True)
-    assert "en az bir yönetici" in html
-    assert count("users", "role = 'admin'") == 1
-
-    client.post("/yonetim/kullanici/1/rol", data={"role": "admin"})
-    assert count("users", "role = 'admin'") == 2
-
-
-def test_admin_can_edit_other_users_project(client):
-    login(client, email=database.ADMIN_EMAIL)
-    assert client.get("/projeler/1/duzenle").status_code == 200
-
-
-def test_user_still_cannot_edit_other_users_project(client):
-    login(client, email="burak@fondeep.com")
-    assert client.get("/projeler/1/duzenle").status_code == 403
-
-
 # --- Oturum zaman aşımı ----------------------------------------------------
 def test_session_expires_after_inactivity(client):
     login(client)

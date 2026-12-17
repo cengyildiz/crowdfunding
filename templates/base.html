@@ -21,7 +21,6 @@
         {% if current_user %}
           <a href="{{ url_for('dashboard') }}">{{ current_user.name }}</a>
           <a href="{{ url_for('profile') }}">Profilim</a>
-          {% if is_admin %}<a href="{{ url_for('admin_panel') }}">Yönetim</a>{% endif %}
           <a href="{{ url_for('logout') }}">Çıkış</a>
         {% else %}
           <a href="{{ url_for('login') }}">Giriş yap</a>

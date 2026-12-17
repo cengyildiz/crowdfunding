@@ -45,7 +45,6 @@ app.config.update(
     SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
 )
 
-ROLES = {"user": "Kullanıcı", "admin": "Yönetici"}
 MIN_PASSWORD_LENGTH = 6
 
 # Kapak fotoğrafları static/uploads klasörüne kaydedilir (en fazla 3 MB).
@@ -241,7 +240,7 @@ def load_user():
         return
 
     g.user = get_db().execute(
-        "SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)
+        "SELECT id, name, email FROM users WHERE id = ?", (user_id,)
     ).fetchone()
     if g.user is None:
         session.clear()
@@ -264,17 +263,11 @@ def start_session(user_id, panel):
 def inject_user():
     return {
         "current_user": g.get("user"),
-        "is_admin": is_admin(),
         "active_panel": session.get("panel", "destekci"),
         "donation_statuses": DONATION_STATUSES,
         "category_images": CATEGORY_IMAGES,
         "cover_url": cover_url,
     }
-
-
-def is_admin():
-    user = g.get("user")
-    return user is not None and user["role"] == "admin"
 
 
 def login_required(view):
@@ -286,22 +279,6 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapped
-
-
-def role_required(*roles):
-    """Sayfayı yalnızca verilen rollere açar; giriş yoksa giriş sayfasına, rol uymazsa 403."""
-
-    def decorator(view):
-        @wraps(view)
-        @login_required
-        def wrapped(*args, **kwargs):
-            if g.user["role"] not in roles:
-                abort(403)
-            return view(*args, **kwargs)
-
-        return wrapped
-
-    return decorator
 
 
 def validate_account(name, email, user_id=None):
@@ -601,8 +578,7 @@ def create_project():
 @login_required
 def edit_project(project_id):
     project = get_project(project_id)
-    # Projeyi yalnızca sahibi ya da bir yönetici düzenleyebilir.
-    if project["owner_id"] != g.user["id"] and not is_admin():
+    if project["owner_id"] != g.user["id"]:
         abort(403)
 
     form = {key: project[key] for key in ("title", "short_desc", "description", "category")}
@@ -704,54 +680,7 @@ def profile():
         errors=errors,
         password_errors=password_errors,
         min_password=MIN_PASSWORD_LENGTH,
-        role_label=ROLES.get(g.user["role"], g.user["role"]),
     )
-
-
-# --------------------------------------------------------------------------
-# Yönetim paneli (yalnızca yöneticiler)
-# --------------------------------------------------------------------------
-@app.route("/yonetim")
-@role_required("admin")
-def admin_panel():
-    users = get_db().execute(
-        "SELECT u.id, u.name, u.email, u.role, u.created_at,"
-        " (SELECT COUNT(*) FROM projects p WHERE p.owner_id = u.id) AS project_count"
-        " FROM users u ORDER BY u.id"
-    ).fetchall()
-    return render_template("admin.html", users=users, projects=load_projects(), roles=ROLES)
-
-
-@app.route("/yonetim/kullanici/<int:user_id>/rol", methods=["POST"])
-@role_required("admin")
-def admin_set_role(user_id):
-    role = request.form.get("role", "")
-    if role not in ROLES:
-        abort(400)
-    db = get_db()
-    user = db.execute("SELECT id, name, role FROM users WHERE id = ?", (user_id,)).fetchone()
-    if user is None:
-        abort(404)
-    if user["role"] == "admin" and role != "admin":
-        admin_count = db.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0]
-        if admin_count <= 1:
-            flash("Sitede en az bir yönetici kalmalıdır.", "error")
-            return redirect(url_for("admin_panel"))
-    db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
-    db.commit()
-    flash(f"{user['name']} artık {ROLES[role]} rolünde.", "success")
-    return redirect(url_for("admin_panel"))
-
-
-@app.route("/yonetim/proje/<int:project_id>/sil", methods=["POST"])
-@role_required("admin")
-def admin_delete_project(project_id):
-    project = get_project(project_id)
-    db = get_db()
-    db.execute("DELETE FROM projects WHERE id = ?", (project_id,))
-    db.commit()
-    flash(f"“{project['title']}” projesi silindi.", "success")
-    return redirect(url_for("admin_panel"))
 
 
 @app.route("/cikis")

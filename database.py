@@ -19,7 +19,6 @@ CREATE TABLE IF NOT EXISTS users (
     name          TEXT    NOT NULL,
     email         TEXT    NOT NULL UNIQUE,
     password_hash TEXT    NOT NULL,
-    role          TEXT    NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -269,7 +268,6 @@ NEW_COLUMNS = [
     ("projects", "ai_summary", "TEXT"),
     ("projects", "ai_analysis", "TEXT"),
     ("donations", "status", "TEXT NOT NULL DEFAULT 'pending'"),
-    ("users", "role", "TEXT NOT NULL DEFAULT 'user'"),
 ]
 
 
@@ -292,26 +290,6 @@ def add_sample_images(conn):
     conn.commit()
 
 
-# Rol tabanlı erişim: sitede en az bir yönetici hesabı bulunur.
-ADMIN_NAME = "Site Yöneticisi"
-ADMIN_EMAIL = "admin@fondeep.com"
-
-
-def ensure_admin(conn):
-    """Hiç yönetici yoksa örnek şifreyle bir yönetici hesabı açar."""
-    if conn.execute("SELECT 1 FROM users WHERE role = 'admin'").fetchone():
-        return
-    existing = conn.execute("SELECT id FROM users WHERE email = ?", (ADMIN_EMAIL,)).fetchone()
-    if existing:
-        conn.execute("UPDATE users SET role = 'admin' WHERE id = ?", (existing["id"],))
-    else:
-        conn.execute(
-            "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')",
-            (ADMIN_NAME, ADMIN_EMAIL, generate_password_hash(SAMPLE_PASSWORD)),
-        )
-    conn.commit()
-
-
 def init_db(reset=False):
     """Tabloları oluşturur. Veritabanı boşsa örnek verileri yükler."""
     if reset and os.path.exists(DB_PATH):
@@ -321,7 +299,6 @@ def init_db(reset=False):
     add_missing_columns(conn)
     if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         seed(conn)
-    ensure_admin(conn)
     add_sample_images(conn)
     conn.close()
 
