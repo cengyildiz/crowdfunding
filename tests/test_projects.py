@@ -3,7 +3,7 @@ from conftest import login
 
 def test_project_list_shows_all_projects(client):
     html = client.get("/projeler").get_data(as_text=True)
-    assert "9 proje" in html
+    assert "15 proje" in html
 
 
 def test_search_returns_only_matching_project(client):

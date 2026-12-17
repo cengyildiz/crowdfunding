@@ -299,6 +299,57 @@ def add_sample_images(conn):
     conn.commit()
 
 
+def add_demo_projects(conn):
+    """Extra sample campaigns: safe on fresh and existing databases.
+
+    Keep the original sample project IDs stable by appending these projects
+    only after seed(conn). Called on startup; repeat calls add no duplicates.
+    """
+    from ekle_6_proje import PROJECTS
+
+    user_ids = {
+        row["email"]: row["id"]
+        for row in conn.execute("SELECT id, email FROM users")
+    }
+    donor_ids = [row["id"] for row in conn.execute("SELECT id FROM users ORDER BY id")]
+    if not donor_ids:
+        return
+
+    today = date.today()
+    for title, category, goal, method, days, email, short, desc, amounts, filename in PROJECTS:
+        # This also works when upgrading an existing local or Render database.
+        exists = conn.execute("SELECT 1 FROM projects WHERE title = ?", (title,)).fetchone()
+        if exists:
+            continue
+        if email not in user_ids:
+            raise ValueError(f"Demo project owner is missing: {email}")
+
+        deadline = (today + timedelta(days=days)).isoformat()
+        cover_path = "img/projeler/" + filename
+        cur = conn.execute(
+            """INSERT INTO projects
+            (owner_id, title, short_desc, description, category, goal_amount,
+             funding_type, deadline, cover_image)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (user_ids[email], title, short, desc, category, goal,
+             method, deadline, cover_path),
+        )
+        status = (
+            "pending" if days >= 0 else
+            "refunded" if method == "fixed" and sum(amounts) < goal else "transferred"
+        )
+        for i, amount in enumerate(amounts):
+            donor_id = donor_ids[(i + 1) % len(donor_ids)]
+            donor = conn.execute("SELECT name FROM users WHERE id = ?", (donor_id,)).fetchone()["name"]
+            conn.execute(
+                """INSERT INTO donations
+                (project_id, user_id, donor_name, amount, message, status)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                (cur.lastrowid, donor_id, donor, amount, "Demo bağış kaydı", status),
+            )
+    conn.commit()
+
+
 def init_db(reset=False):
     """Tabloları oluşturur. Veritabanı boşsa örnek verileri yükler."""
     if reset and os.path.exists(DB_PATH):
@@ -309,6 +360,7 @@ def init_db(reset=False):
     if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         seed(conn)
     add_sample_images(conn)
+    add_demo_projects(conn)
     conn.close()
 
 
