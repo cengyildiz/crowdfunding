@@ -1,5 +1,6 @@
 """FonDeep: Flask ile yazılmış kitle fonlama platformu."""
 import json
+import math
 import os
 import re
 import time
@@ -65,6 +66,28 @@ IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# Sunucu tarafı sınırlar. Tarayıcıdaki maxlength/min gibi kontroller atlanabildiği
+# için her değer burada da denetlenir.
+MIN_DONATION = 1
+MAX_DONATION = 1_000_000
+MIN_GOAL = 100
+MAX_GOAL = 100_000_000
+TEXT_LIMITS = {
+    "title": 120,
+    "short_desc": 160,
+    "description": 5000,
+    "donor_name": 80,
+    "message": 200,
+}
+FIELD_LABELS = {
+    "title": "Proje adı",
+    "short_desc": "Kısa açıklama",
+    "description": "Açıklama",
+    "donor_name": "Ad",
+    "message": "Mesaj",
+}
+AMOUNT_PATTERN = re.compile(r"^[0-9]+([.,][0-9]{1,2})?$")
 
 CATEGORIES = ["Teknoloji", "Eğitim", "Sanat", "Çevre", "Sosyal Sorumluluk"]
 
@@ -146,6 +169,32 @@ def format_tl(amount):
 
 
 app.jinja_env.filters["tl"] = format_tl
+
+
+def parse_amount(text, minimum, maximum, label):
+    """Kullanıcının yazdığı tutarı denetler; (tutar, None) ya da (None, hata) döndürür.
+
+    Yalnızca rakam ve en fazla iki ondalık hane kabul edilir ("250", "99,50", "99.5").
+    Böylece "inf", "nan", "1e300" ya da "-5" gibi değerler sayıya çevrilmeden reddedilir.
+    """
+    text = (text or "").strip().replace(" ", "")
+    if not AMOUNT_PATTERN.match(text):
+        return None, f"{label} geçerli bir sayı olmalıdır (örnek: 250 ya da 99,50)."
+    amount = float(text.replace(",", "."))
+    if not math.isfinite(amount) or amount < minimum:
+        return None, f"{label} en az {format_tl(minimum)} olmalıdır."
+    if amount > maximum:
+        return None, f"{label} en fazla {format_tl(maximum)} olabilir."
+    return round(amount, 2), None
+
+
+def text_length_errors(values):
+    """TEXT_LIMITS'teki sınırı aşan alanlar için hata mesajları döndürür."""
+    return [
+        f"{FIELD_LABELS[key]} en fazla {TEXT_LIMITS[key]} karakter olabilir."
+        for key, value in values.items()
+        if key in TEXT_LIMITS and len(value or "") > TEXT_LIMITS[key]
+    ]
 
 
 def enrich(row):
@@ -472,16 +521,19 @@ def donate(project_id):
         flash("Bu projenin kampanya süresi sona ermiştir.", "error")
         return redirect(url_for("project_detail", project_id=project_id))
 
-    try:
-        amount = float(request.form.get("amount", "0").replace(",", "."))
-    except ValueError:
-        amount = 0
-    if amount <= 0:
-        flash("Lütfen geçerli bir bağış tutarı girin.", "error")
+    amount, error = parse_amount(
+        request.form.get("amount"), MIN_DONATION, MAX_DONATION, "Bağış tutarı"
+    )
+    name = request.form.get("donor_name", "").strip()
+    message = request.form.get("message", "").strip()
+    errors = ([error] if error else []) + text_length_errors({"donor_name": name, "message": message})
+    if errors:
+        for error in errors:
+            flash(error, "error")
         return redirect(url_for("project_detail", project_id=project_id))
 
-    name = request.form.get("donor_name", "").strip() or "Anonim"
-    message = request.form.get("message", "").strip() or None
+    name = name or "Anonim"
+    message = message or None
     db = get_db()
     db.execute(
         "INSERT INTO donations (project_id, user_id, donor_name, amount, message) VALUES (?, ?, ?, ?, ?)",
@@ -610,12 +662,12 @@ def create_project():
         errors = []
         if not all(form.values()):
             errors.append("Lütfen bütün alanları doldurun.")
-        try:
-            goal = float(form["goal_amount"].replace(",", "."))
-        except ValueError:
-            goal = 0
-        if form["goal_amount"] and goal <= 0:
-            errors.append("Hedef tutar sıfırdan büyük olmalıdır.")
+        errors += text_length_errors(form)
+        goal = None
+        if form["goal_amount"]:
+            goal, error = parse_amount(form["goal_amount"], MIN_GOAL, MAX_GOAL, "Hedef tutar")
+            if error:
+                errors.append(error)
         if form["deadline"]:
             try:
                 if date.fromisoformat(form["deadline"]) <= date.today():
@@ -680,6 +732,7 @@ def edit_project(project_id):
         errors = []
         if not all(form.values()):
             errors.append("Lütfen bütün alanları doldurun.")
+        errors += text_length_errors(form)
         if form["category"] not in CATEGORIES:
             errors.append("Geçerli bir kategori seçin.")
 
