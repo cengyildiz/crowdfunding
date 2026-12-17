@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" role="img" aria-label="AKILLI ÇANTA">
+<defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0D6555"/><stop offset="1" stop-color="#152935"/></linearGradient></defs>
+<rect width="1200" height="750" fill="url(#grad)"/><circle cx="1140" cy="35" r="340" fill="#E5AC55" opacity=".13"/><circle cx="-80" cy="750" r="310" fill="#F1D885" opacity=".08"/>
+<path d="M0 655Q370 595 625 700T1200 655V750H0" fill="#E5AC55" opacity=".13"/>
+<circle cx="900" cy="205" r="100" fill="#E5AC55"/><g stroke="#E5AC55" stroke-width="12"><line x1="900" y1="60" x2="900" y2="18" transform="rotate(0 900 205)"/><line x1="900" y1="60" x2="900" y2="18" transform="rotate(45 900 205)"/><line x1="900" y1="60" x2="900" y2="18" transform="rotate(90 900 205)"/><line x1="900" y1="60" x2="900" y2="18" transform="rotate(135 900 205)"/><line x1="900" y1="60" x2="900" y2="18" transform="rotate(180 900 205)"/><line x1="900" y1="60" x2="900" y2="18" transform="rotate(225 900 205)"/><line x1="900" y1="60" x2="900" y2="18" transform="rotate(270 900 205)"/><line x1="900" y1="60" x2="900" y2="18" transform="rotate(315 900 205)"/></g><rect x="668" y="287" width="350" height="380" rx="60" fill="#F1D885"/><rect x="720" y="340" width="250" height="210" rx="18" fill="#183D45"/><path d="M744 369H951M744 410H951M744 452H951M744 493H951M785 340V550M840 340V550M897 340V550" stroke="#E5AC55" stroke-width="6"/><path d="M760 290Q842 197 928 290" fill="none" stroke="#F1D885" stroke-width="34"/>
+<rect x="65" y="102" width="65" height="9" rx="4" fill="#E5AC55"/>
+<text x="65" y="180" fill="#F1D885" font-family="Arial,sans-serif" font-size="33" font-weight="bold" letter-spacing="2">GÜNEŞ ENERJİSİ</text>
+<text x="65" y="239" fill="#ffffff" font-family="Arial,sans-serif" font-size="38" font-weight="bold">AKILLI ÇANTA</text>
+<text x="65" y="665" fill="#F1D885" font-family="Arial,sans-serif" font-size="22" opacity=".82">FonDeep · Örnek kampanya</text>
+</svg>

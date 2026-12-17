@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Favorilerim | FonDeep{% endblock %}
+{% block content %}
+<div class="section-title">
+  <div><h1>♥ Favorilerim</h1><p class="muted">Kaydettiğin projelere buradan hızlıca ulaş.</p></div>
+  <span class="muted">{{ projects|length }} proje</span>
+</div>
+{% if projects %}
+  <div class="grid fd-equal-grid">
+    {% for project in projects %}
+      {% include '_project_card.html' %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="fd-empty">
+    <strong>Henüz favori projen yok.</strong>
+    <p>Projelerin üzerindeki kalp simgesine basarak favorilerine ekleyebilirsin.</p>
+    <a href="{{ url_for('projects') }}" class="button">Projelere göz at</a>
+  </div>
+{% endif %}
+{% endblock %}

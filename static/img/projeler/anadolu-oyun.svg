@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" role="img" aria-label="BAĞIMSIZ OYUN">
+<defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#253D68"/><stop offset="1" stop-color="#152935"/></linearGradient></defs>
+<rect width="1200" height="750" fill="url(#grad)"/><circle cx="1140" cy="35" r="340" fill="#B77848" opacity=".13"/><circle cx="-80" cy="750" r="310" fill="#E7CC88" opacity=".08"/>
+<path d="M0 655Q370 595 625 700T1200 655V750H0" fill="#B77848" opacity=".13"/>
+<path d="M630 565L790 225L895 420L990 255L1180 565Z" fill="#E7CC88" opacity=".9"/><path d="M780 570L850 440L910 570" fill="#B77848"/><rect x="770" y="165" width="220" height="60" rx="15" fill="#B77848"/><rect x="830" y="105" width="110" height="60" rx="15" fill="#E7CC88"/><circle cx="1020" cy="145" r="18" fill="#B77848"/>
+<rect x="65" y="102" width="65" height="9" rx="4" fill="#B77848"/>
+<text x="65" y="180" fill="#E7CC88" font-family="Arial,sans-serif" font-size="33" font-weight="bold" letter-spacing="2">ANADOLU EFSANELERİ</text>
+<text x="65" y="239" fill="#ffffff" font-family="Arial,sans-serif" font-size="38" font-weight="bold">BAĞIMSIZ OYUN</text>
+<text x="65" y="665" fill="#E7CC88" font-family="Arial,sans-serif" font-size="22" opacity=".82">FonDeep · Örnek kampanya</text>
+</svg>

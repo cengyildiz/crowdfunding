@@ -6,9 +6,18 @@
   <span class="muted">{{ projects|length }} proje</span>
 </div>
 
+<!-- FONDEEP-UI-V2 -->
+<!-- FONDEEP-FILTER-FIX-V1 -->
+<nav class="categories fd-filter-tabs" aria-label="Proje kategorileri">
+  <a href="{{ url_for('projects', q=q) }}" {% if not selected %}class="selected" aria-current="page"{% endif %}>Tümü</a>
+  {% for category in categories %}
+    <a href="{{ url_for('projects', kategori=category, q=q) }}" {% if selected == category %}class="selected" aria-current="page"{% endif %}>{{ category }}</a>
+  {% endfor %}
+</nav>
+
 <form class="search" method="get" action="{{ url_for('projects') }}">
-  <input type="text" name="q" value="{{ q }}" placeholder="Proje adı ya da konu">
-  <select name="kategori">
+  <input type="search" name="q" aria-label="Projelerde ara" value="{{ q }}" placeholder="Proje adı ya da konu">
+  <select name="kategori" aria-label="Kategori filtrele" onchange="this.form.requestSubmit()">
     <option value="">Bütün kategoriler</option>
     {% for category in categories %}
       <option value="{{ category }}" {% if category == selected %}selected{% endif %}>{{ category }}</option>
@@ -18,12 +27,12 @@
 </form>
 
 {% if projects %}
-  <div class="grid">
+  <div class="grid fd-equal-grid">
     {% for project in projects %}
       {% include "_project_card.html" %}
     {% endfor %}
   </div>
 {% else %}
-  <p class="muted">Aramaya uyan proje bulunamadı.</p>
+  <div class="fd-empty"><strong>Aramana uygun proje bulunamadı.</strong><p>Başka bir kelime veya kategori deneyebilirsin.</p><a href="{{ url_for('projects') }}" class="button button-light">Tüm projeleri göster</a></div>
 {% endif %}
 {% endblock %}

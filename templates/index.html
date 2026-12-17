@@ -8,19 +8,23 @@
   <img class="welcome-image" src="{{ url_for('static', filename='img/hero.svg') }}" alt="Projelere destek olan üç genç">
 </div>
 
-<div class="section-title">
+<div class="section-title" id="destek-bekleyen">
   <h1>Destek bekleyen projeler</h1>
   <a href="{{ url_for('create_project') }}">Kendi projeni başlat</a>
 </div>
 
-<nav class="categories">
-  <a class="selected" href="{{ url_for('projects') }}">Tümü</a>
+<!-- FONDEEP-HOME-FILTER-V2 -->
+<nav class="categories" aria-label="Destek bekleyen proje kategorileri">
+  <a href="{{ url_for('index') }}#destek-bekleyen" {% if not selected_category %}class="selected" aria-current="page"{% endif %}>Tümü</a>
   {% for category in categories %}
-    <a href="{{ url_for('projects', kategori=category) }}">{{ category }}</a>
+    <a href="{{ url_for('index', kategori=category) }}#destek-bekleyen" {% if selected_category == category %}class="selected" aria-current="page"{% endif %}>{{ category }}</a>
   {% endfor %}
 </nav>
 
-<div class="grid">
+{% if not active %}
+  <p class="muted" role="status">Bu kategoride şu anda destek bekleyen proje yok. <a href="{{ url_for('index') }}#destek-bekleyen">Tüm kategorileri göster</a>.</p>
+{% endif %}
+<div class="grid fd-equal-grid">
   {% for project in active %}
     {% include "_project_card.html" %}
   {% endfor %}

@@ -7,6 +7,18 @@
   <div>
     <img class="detail-image" src="{{ cover_url(project) }}" alt="{{ project.title }}">
     <h1>{{ project.title }}</h1>
+    <!-- FONDEEP-FAV-V3 -->
+    <div class="fd-fav-detail">
+    {% if current_user %}
+      <form method="post" action="{{ url_for('toggle_favorite', project_id=project.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="fd-fav-button" type="submit" aria-pressed="{{ 'true' if project.id in favorite_ids else 'false' }}">{{ '♥ Favorilerimden çıkar' if project.id in favorite_ids else '♡ Favorilere ekle' }}</button>
+      </form>
+    {% else %}
+      <a class="fd-fav-login" href="{{ url_for('login') }}">♡ Favorilere eklemek için giriş yap</a>
+    {% endif %}
+    </div>
     <p class="muted">{{ project.category }} · {{ project.owner_name }}</p>
     {% if is_owner %}
       <p><a href="{{ url_for('edit_project', project_id=project.id) }}">Projeyi düzenle</a></p>
