@@ -1,9 +1,11 @@
 """FonDeep: Flask ile yazılmış kitle fonlama platformu."""
 import json
+import math
 import os
 import re
+import time
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 
 from dotenv import load_dotenv
@@ -34,12 +36,58 @@ app.secret_key = os.environ.get("FONDEEP_SECRET_KEY", "gelistirme-anahtari")
 # Her POST formunda gizli bir csrf_token alanı olmalı; yoksa istek reddedilir.
 csrf = CSRFProtect(app)
 
+# Oturum güvenliği: belirli bir süre işlem yapılmazsa oturum kapanır.
+SESSION_IDLE_MINUTES = int(os.environ.get("FONDEEP_SESSION_MINUTES", "30"))
+# "Beni hatırla" seçilirse oturum, işlem yapılmasa da bu kadar gün açık kalır.
+REMEMBER_DAYS = 30
+# Oturum kapanmadan bu kadar saniye önce ekranda uyarı çıkar.
+SESSION_WARNING_SECONDS = 120
+app.config.update(
+    # Yalnızca "Beni hatırla" oturumları kalıcı çerez kullanır; diğerleri tarayıcı
+    # kapanınca silinir ve ayrıca SESSION_IDLE_MINUTES hareketsizlikte kapanır.
+    PERMANENT_SESSION_LIFETIME=timedelta(days=REMEMBER_DAYS),
+    SESSION_COOKIE_HTTPONLY=True,  # çerez JavaScript ile okunamaz
+    SESSION_COOKIE_SAMESITE="Lax",  # başka sitelerden gelen POST isteklerinde çerez gönderilmez
+    # Render HTTPS ile yayın yapar; orada çerez yalnızca HTTPS üzerinden gönderilir.
+    SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
+)
+
+MIN_PASSWORD_LENGTH = 6
+
+# Kaba kuvvet koruması: ATTEMPT_WINDOW_MINUTES içinde MAX_LOGIN_ATTEMPTS hatalı
+# giriş yapılırsa hesap LOCK_MINUTES dakika boyunca girişe kapanır.
+MAX_LOGIN_ATTEMPTS = 5
+ATTEMPT_WINDOW_MINUTES = 15
+LOCK_MINUTES = 15
+
 # Kapak fotoğrafları static/uploads klasörüne kaydedilir (en fazla 3 MB).
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
 IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# Sunucu tarafı sınırlar. Tarayıcıdaki maxlength/min gibi kontroller atlanabildiği
+# için her değer burada da denetlenir.
+MIN_DONATION = 1
+MAX_DONATION = 1_000_000
+MIN_GOAL = 100
+MAX_GOAL = 100_000_000
+TEXT_LIMITS = {
+    "title": 120,
+    "short_desc": 160,
+    "description": 5000,
+    "donor_name": 80,
+    "message": 200,
+}
+FIELD_LABELS = {
+    "title": "Proje adı",
+    "short_desc": "Kısa açıklama",
+    "description": "Açıklama",
+    "donor_name": "Ad",
+    "message": "Mesaj",
+}
+AMOUNT_PATTERN = re.compile(r"^[0-9]+([.,][0-9]{1,2})?$")
 
 CATEGORIES = ["Teknoloji", "Eğitim", "Sanat", "Çevre", "Sosyal Sorumluluk"]
 
@@ -121,6 +169,32 @@ def format_tl(amount):
 
 
 app.jinja_env.filters["tl"] = format_tl
+
+
+def parse_amount(text, minimum, maximum, label):
+    """Kullanıcının yazdığı tutarı denetler; (tutar, None) ya da (None, hata) döndürür.
+
+    Yalnızca rakam ve en fazla iki ondalık hane kabul edilir ("250", "99,50", "99.5").
+    Böylece "inf", "nan", "1e300" ya da "-5" gibi değerler sayıya çevrilmeden reddedilir.
+    """
+    text = (text or "").strip().replace(" ", "")
+    if not AMOUNT_PATTERN.match(text):
+        return None, f"{label} geçerli bir sayı olmalıdır (örnek: 250 ya da 99,50)."
+    amount = float(text.replace(",", "."))
+    if not math.isfinite(amount) or amount < minimum:
+        return None, f"{label} en az {format_tl(minimum)} olmalıdır."
+    if amount > maximum:
+        return None, f"{label} en fazla {format_tl(maximum)} olabilir."
+    return round(amount, 2), None
+
+
+def text_length_errors(values):
+    """TEXT_LIMITS'teki sınırı aşan alanlar için hata mesajları döndürür."""
+    return [
+        f"{FIELD_LABELS[key]} en fazla {TEXT_LIMITS[key]} karakter olabilir."
+        for key, value in values.items()
+        if key in TEXT_LIMITS and len(value or "") > TEXT_LIMITS[key]
+    ]
 
 
 def enrich(row):
@@ -215,18 +289,57 @@ def load_user():
     settle_finished_projects()
     g.user = None
     user_id = session.get("user_id")
-    if user_id is not None:
-        g.user = get_db().execute(
-            "SELECT id, name, email FROM users WHERE id = ?", (user_id,)
-        ).fetchone()
-        if g.user is None:
-            session.clear()
+    if user_id is None:
+        return
+
+    # Son işlemden bu yana SESSION_IDLE_MINUTES dakika geçtiyse oturum kapatılır.
+    # "Beni hatırla" oturumlarında bu kontrol yapılmaz.
+    now = time.time()
+    last_active = session.get("last_active")
+    remember = bool(session.get("remember"))
+    if not remember and last_active is not None and now - last_active > SESSION_IDLE_MINUTES * 60:
+        session.clear()
+        flash("Uzun süre işlem yapmadığınız için oturumunuz kapatıldı. Lütfen tekrar giriş yapın.", "error")
+        return
+
+    g.user = get_db().execute(
+        "SELECT id, name, email FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if g.user is None:
+        session.clear()
+        return
+    # Oturum durumunu soran istek, kullanıcının bir işlemi sayılmaz; yoksa uyarı
+    # penceresinin her kontrolü oturumu uzatırdı.
+    if request.endpoint not in ("static", "session_status"):
+        session.permanent = remember
+        session["last_active"] = now
+
+
+def start_session(user_id, panel, remember=False):
+    """Girişten sonra eski oturumu temizleyip yenisini başlatır."""
+    session.clear()
+    session.permanent = remember
+    session["user_id"] = user_id
+    session["panel"] = panel
+    session["remember"] = remember
+    session["last_active"] = time.time()
+
+
+def session_seconds_left():
+    """Hareketsizlik yüzünden oturumun kapanmasına kalan saniye; "Beni hatırla"da None."""
+    if session.get("remember"):
+        return None
+    last_active = session.get("last_active", time.time())
+    return max(0, int(last_active + SESSION_IDLE_MINUTES * 60 - time.time()))
 
 
 @app.context_processor
 def inject_user():
     return {
         "current_user": g.get("user"),
+        "session_remembered": bool(session.get("remember")),
+        "session_warning_seconds": SESSION_WARNING_SECONDS,
+        "session_seconds_left": session_seconds_left,
         "active_panel": session.get("panel", "destekci"),
         "donation_statuses": DONATION_STATUSES,
         "category_images": CATEGORY_IMAGES,
@@ -243,6 +356,81 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+def validate_account(name, email, user_id=None):
+    """Ad ve e-posta alanlarını denetler; hata sözlüğü döndürür."""
+    errors = {}
+    if not name:
+        errors["name"] = "Ad soyad alanı boş bırakılamaz."
+    elif len(name) > 80:
+        errors["name"] = "Ad soyad en fazla 80 karakter olabilir."
+    if not email:
+        errors["email"] = "E-posta alanı boş bırakılamaz."
+    elif len(email) > 120 or not EMAIL_PATTERN.match(email):
+        errors["email"] = "Geçerli bir e-posta adresi girin."
+    else:
+        other = get_db().execute(
+            "SELECT id FROM users WHERE email = ? AND id != ?", (email, user_id or -1)
+        ).fetchone()
+        if other:
+            errors["email"] = "Bu e-posta adresiyle kayıtlı bir hesap var."
+    return errors
+
+
+def validate_password(password, confirm=None):
+    """Şifre kurallarını denetler; hata mesajı ya da None döndürür."""
+    if not password:
+        return "Şifre alanı boş bırakılamaz."
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Şifre en az {MIN_PASSWORD_LENGTH} karakter olmalıdır."
+    if len(password) > 128:
+        return "Şifre en fazla 128 karakter olabilir."
+    if confirm is not None and password != confirm:
+        return "Şifreler birbiriyle aynı değil."
+    return None
+
+
+def lock_remaining_minutes(email):
+    """Hesap kilitliyse kalan dakikayı (yukarı yuvarlanmış), değilse 0 döndürür."""
+    row = get_db().execute(
+        "SELECT locked_until FROM login_attempts WHERE email = ?", (email,)
+    ).fetchone()
+    if row is None or row["locked_until"] is None:
+        return 0
+    remaining = row["locked_until"] - time.time()
+    return -(-int(remaining) // 60) if remaining > 0 else 0
+
+
+def record_failed_login(email):
+    """Hatalı denemeyi kaydeder; kalan deneme hakkını döndürür (0 ise hesap kilitlendi)."""
+    db = get_db()
+    now = time.time()
+    row = db.execute(
+        "SELECT failures, first_failure FROM login_attempts WHERE email = ?", (email,)
+    ).fetchone()
+    # Süre penceresi geçtiyse ya da eski kilit bittiyse sayım baştan başlar.
+    if row is None or now - row["first_failure"] > ATTEMPT_WINDOW_MINUTES * 60 \
+            or row["failures"] >= MAX_LOGIN_ATTEMPTS:
+        failures, first_failure = 1, now
+    else:
+        failures, first_failure = row["failures"] + 1, row["first_failure"]
+    locked_until = now + LOCK_MINUTES * 60 if failures >= MAX_LOGIN_ATTEMPTS else None
+    db.execute(
+        "INSERT INTO login_attempts (email, failures, first_failure, locked_until)"
+        " VALUES (?, ?, ?, ?)"
+        " ON CONFLICT(email) DO UPDATE SET failures = excluded.failures,"
+        " first_failure = excluded.first_failure, locked_until = excluded.locked_until",
+        (email, failures, first_failure, locked_until),
+    )
+    db.commit()
+    return MAX_LOGIN_ATTEMPTS - failures
+
+
+def clear_failed_logins(email):
+    db = get_db()
+    db.execute("DELETE FROM login_attempts WHERE email = ?", (email,))
+    db.commit()
 
 
 # --------------------------------------------------------------------------
@@ -333,16 +521,19 @@ def donate(project_id):
         flash("Bu projenin kampanya süresi sona ermiştir.", "error")
         return redirect(url_for("project_detail", project_id=project_id))
 
-    try:
-        amount = float(request.form.get("amount", "0").replace(",", "."))
-    except ValueError:
-        amount = 0
-    if amount <= 0:
-        flash("Lütfen geçerli bir bağış tutarı girin.", "error")
+    amount, error = parse_amount(
+        request.form.get("amount"), MIN_DONATION, MAX_DONATION, "Bağış tutarı"
+    )
+    name = request.form.get("donor_name", "").strip()
+    message = request.form.get("message", "").strip()
+    errors = ([error] if error else []) + text_length_errors({"donor_name": name, "message": message})
+    if errors:
+        for error in errors:
+            flash(error, "error")
         return redirect(url_for("project_detail", project_id=project_id))
 
-    name = request.form.get("donor_name", "").strip() or "Anonim"
-    message = request.form.get("message", "").strip() or None
+    name = name or "Anonim"
+    message = message or None
     db = get_db()
     db.execute(
         "INSERT INTO donations (project_id, user_id, donor_name, amount, message) VALUES (?, ?, ?, ?, ?)",
@@ -365,13 +556,32 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        # Kilit, kayıtlı olup olmamasına bakılmadan her e-posta adresine uygulanır;
+        # böylece kilit mesajından hangi adreslerin kayıtlı olduğu anlaşılamaz.
+        minutes = lock_remaining_minutes(email)
+        if minutes:
+            flash(
+                f"Çok fazla hatalı giriş denemesi yapıldı. {minutes} dakika sonra tekrar deneyin.",
+                "error",
+            )
+            return render_template("login.html", panels=PANELS, active=panel, email=email), 429
+
         user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if user is None or not check_password_hash(user["password_hash"], password):
-            flash("E-posta adresi veya şifre hatalı.", "error")
+            remaining = record_failed_login(email)
+            if remaining == 0:
+                flash(
+                    f"Çok fazla hatalı giriş denemesi yapıldı. Hesap {LOCK_MINUTES} dakika "
+                    "boyunca girişe kapatıldı.",
+                    "error",
+                )
+            elif remaining <= 2:
+                flash(f"E-posta adresi veya şifre hatalı. Kalan deneme hakkı: {remaining}.", "error")
+            else:
+                flash("E-posta adresi veya şifre hatalı.", "error")
         else:
-            session.clear()
-            session["user_id"] = user["id"]
-            session["panel"] = panel
+            clear_failed_logins(email)
+            start_session(user["id"], panel, remember=request.form.get("remember") == "1")
             return redirect(url_for("dashboard"))
     return render_template("login.html", panels=PANELS, active=panel, email=email)
 
@@ -388,18 +598,10 @@ def register():
         form["email"] = form["email"].lower()
         db = get_db()
 
-        if not form["name"]:
-            errors["name"] = "Ad soyad alanı boş bırakılamaz."
-        if not form["email"]:
-            errors["email"] = "E-posta alanı boş bırakılamaz."
-        elif not EMAIL_PATTERN.match(form["email"]):
-            errors["email"] = "Geçerli bir e-posta adresi girin."
-        elif db.execute("SELECT id FROM users WHERE email = ?", (form["email"],)).fetchone():
-            errors["email"] = "Bu e-posta adresiyle kayıtlı bir hesap var."
-        if not password:
-            errors["password"] = "Şifre alanı boş bırakılamaz."
-        elif len(password) < 6:
-            errors["password"] = "Şifre en az 6 karakter olmalıdır."
+        errors = validate_account(form["name"], form["email"])
+        password_error = validate_password(password)
+        if password_error:
+            errors["password"] = password_error
 
         if not errors:
             cur = db.execute(
@@ -407,9 +609,7 @@ def register():
                 (form["name"], form["email"], generate_password_hash(password)),
             )
             db.commit()
-            session.clear()
-            session["user_id"] = cur.lastrowid
-            session["panel"] = "destekci"
+            start_session(cur.lastrowid, "destekci")
             flash("Hesabınız oluşturuldu.", "success")
             return redirect(url_for("dashboard"))
     return render_template("register.html", form=form, errors=errors)
@@ -462,12 +662,12 @@ def create_project():
         errors = []
         if not all(form.values()):
             errors.append("Lütfen bütün alanları doldurun.")
-        try:
-            goal = float(form["goal_amount"].replace(",", "."))
-        except ValueError:
-            goal = 0
-        if form["goal_amount"] and goal <= 0:
-            errors.append("Hedef tutar sıfırdan büyük olmalıdır.")
+        errors += text_length_errors(form)
+        goal = None
+        if form["goal_amount"]:
+            goal, error = parse_amount(form["goal_amount"], MIN_GOAL, MAX_GOAL, "Hedef tutar")
+            if error:
+                errors.append(error)
         if form["deadline"]:
             try:
                 if date.fromisoformat(form["deadline"]) <= date.today():
@@ -532,6 +732,7 @@ def edit_project(project_id):
         errors = []
         if not all(form.values()):
             errors.append("Lütfen bütün alanları doldurun.")
+        errors += text_length_errors(form)
         if form["category"] not in CATEGORIES:
             errors.append("Geçerli bir kategori seçin.")
 
@@ -564,6 +765,87 @@ def edit_project(project_id):
             return redirect(url_for("project_detail", project_id=project_id))
 
     return render_template("edit_project.html", project=project, form=form, categories=CATEGORIES)
+
+
+# --------------------------------------------------------------------------
+# Profil
+# --------------------------------------------------------------------------
+@app.route("/profil", methods=["GET", "POST"])
+@login_required
+def profile():
+    db = get_db()
+    form = {"name": g.user["name"], "email": g.user["email"]}
+    errors = {}
+    password_errors = {}
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "profile":
+            form["name"] = request.form.get("name", "").strip()
+            form["email"] = request.form.get("email", "").strip().lower()
+            errors = validate_account(form["name"], form["email"], g.user["id"])
+            if not errors:
+                db.execute(
+                    "UPDATE users SET name = ?, email = ? WHERE id = ?",
+                    (form["name"], form["email"], g.user["id"]),
+                )
+                db.commit()
+                flash("Profil bilgileriniz güncellendi.", "success")
+                return redirect(url_for("profile"))
+
+        elif action == "password":
+            current = request.form.get("current_password", "")
+            new = request.form.get("new_password", "")
+            confirm = request.form.get("confirm_password", "")
+            row = db.execute("SELECT password_hash FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+            if not check_password_hash(row["password_hash"], current):
+                password_errors["current_password"] = "Mevcut şifreniz hatalı."
+            error = validate_password(new, confirm)
+            if error:
+                password_errors["new_password"] = error
+            elif new == current:
+                password_errors["new_password"] = "Yeni şifre mevcut şifreden farklı olmalıdır."
+            if not password_errors:
+                db.execute(
+                    "UPDATE users SET password_hash = ? WHERE id = ?",
+                    (generate_password_hash(new), g.user["id"]),
+                )
+                db.commit()
+                # Şifre değişince oturum yenilenir.
+                start_session(
+                    g.user["id"], session.get("panel", "destekci"), remember=bool(session.get("remember"))
+                )
+                flash("Şifreniz değiştirildi.", "success")
+                return redirect(url_for("profile"))
+        else:
+            abort(400)
+
+    return render_template(
+        "profile.html",
+        form=form,
+        errors=errors,
+        password_errors=password_errors,
+        min_password=MIN_PASSWORD_LENGTH,
+    )
+
+
+# --------------------------------------------------------------------------
+# Oturum durumu (zaman aşımı uyarısı için)
+# --------------------------------------------------------------------------
+@app.route("/oturum/durum")
+def session_status():
+    """Oturumun kapanmasına kalan süreyi bildirir; oturumu uzatmaz."""
+    if g.user is None:
+        return {"logged_in": False}
+    return {"logged_in": True, "seconds_left": session_seconds_left()}
+
+
+@app.route("/oturum/uzat", methods=["POST"])
+def extend_session():
+    """Uyarıdaki "Devam et" düğmesi: istek geldiği için last_active zaten yenilendi."""
+    if g.user is None:
+        return {"logged_in": False}, 401
+    return {"logged_in": True, "seconds_left": session_seconds_left()}
 
 
 @app.route("/cikis")

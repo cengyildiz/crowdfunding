@@ -40,6 +40,18 @@ panelinden giriş yapılır.
 - Gemini ile proje açıklamasının özeti ve kısa analizi
 - Kayıt, giriş ve iki ayrı panel
 - Bütün formlarda CSRF koruması (Flask-WTF)
+- Sunucu tarafı girdi denetimi: tutarlar yalnızca rakam ve en fazla iki ondalık hane
+  olabilir (bağış 1 ₺ – 1.000.000 ₺, hedef 100 ₺ – 100.000.000 ₺); "inf", "nan", "1e300"
+  gibi değerler reddedilir. Proje adı, açıklama, bağışçı adı ve mesajın uzunluğu sınırlıdır
+- Oturum zaman aşımı: 30 dakika işlem yapılmazsa oturum kapanır
+  (`FONDEEP_SESSION_MINUTES` ile değiştirilebilir); oturum çerezi HttpOnly ve SameSite=Lax
+- Oturum kapanmadan 2 dakika önce uyarı penceresi: "Oturuma devam et" ya da "Çıkış yap";
+  başka sekmede işlem yapıldıysa uyarı çıkmaz
+- "Beni hatırla": işaretlenirse oturum 30 gün açık kalır ve zaman aşımı uygulanmaz;
+  işaretlenmezse oturum çerezi tarayıcı kapanınca silinir
+- Profil sayfası: ad, e-posta ve şifre güncelleme (mevcut şifre sorulur)
+- Kaba kuvvet koruması: 15 dakika içinde 5 hatalı giriş yapılan e-posta adresi
+  15 dakika boyunca girişe kapanır; son iki denemede kalan hak gösterilir
 - Fotoğrafı olmayan projelerde kategoriye göre çizim
 
 ## Fonlama modelleri

@@ -14,7 +14,7 @@
     <input type="text" id="short_desc" name="short_desc" value="{{ form.short_desc }}" maxlength="160">
 
     <label for="description">Açıklama</label>
-    <textarea id="description" name="description" rows="7">{{ form.description }}</textarea>
+    <textarea id="description" name="description" rows="7" maxlength="5000">{{ form.description }}</textarea>
 
     <label for="category">Kategori</label>
     <select id="category" name="category">

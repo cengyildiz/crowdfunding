@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS donations (
                 CHECK (status IN ('pending', 'refunded', 'transferred')),
     created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Kaba kuvvet koruması: e-posta adresine göre hatalı giriş denemeleri.
+-- Zamanlar Unix zamanı (saniye) olarak tutulur.
+CREATE TABLE IF NOT EXISTS login_attempts (
+    email          TEXT    PRIMARY KEY,
+    failures       INTEGER NOT NULL DEFAULT 0,
+    first_failure  REAL    NOT NULL,
+    locked_until   REAL
+);
 """
 
 # Bütün örnek kullanıcılar aynı şifreyi kullanır.

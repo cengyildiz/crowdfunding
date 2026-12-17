@@ -82,10 +82,10 @@
               <button type="button" data-amount="{{ value }}">{{ value }} ₺</button>
             {% endfor %}
           </div>
-          <input type="number" id="amount" name="amount" min="1" step="any" required>
+          <input type="number" id="amount" name="amount" min="1" max="1000000" step="0.01" required>
 
           <label for="donor_name">Adınız</label>
-          <input type="text" id="donor_name" name="donor_name"
+          <input type="text" id="donor_name" name="donor_name" maxlength="80"
                  value="{{ current_user.name if current_user else '' }}" placeholder="Boş bırakırsanız Anonim">
 
           <label for="message">Mesaj</label>
