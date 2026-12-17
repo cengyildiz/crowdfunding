@@ -13,14 +13,21 @@
   <header class="header">
     <div class="container header-inner">
       <a class="logo" href="{{ url_for('index') }}">Fon<span>Deep</span></a>
+      {% if current_user %}
+        {% set name_parts = current_user.name.split() %}
+        <a class="profile-chip{{ ' active' if request.endpoint == 'profile' }}" href="{{ url_for('profile') }}"
+           title="Profilim" aria-label="Profilim: {{ current_user.name }}">
+          <span class="profile-avatar" aria-hidden="true">{{ (name_parts[0][0] ~ (name_parts[-1][0] if name_parts|length > 1 else ''))|upper }}</span>
+          <span class="profile-name">{{ current_user.name }}</span>
+        </a>
+      {% endif %}
       <nav class="menu">
         <a href="{{ url_for('projects') }}">Projeler</a>
         <!-- FONDEEP-FAV-V3 -->
         {% if current_user %}<a class="fd-top-favorite" href="{{ url_for('favorites') }}">♥ Favorilerim</a>{% endif %}
         <a href="{{ url_for('create_project') }}">Proje başlat</a>
         {% if current_user %}
-          <a href="{{ url_for('dashboard') }}">{{ current_user.name }}</a>
-          <a href="{{ url_for('profile') }}">Profilim</a>
+          <a href="{{ url_for('dashboard') }}">Panelim</a>
           <a href="{{ url_for('logout') }}">Çıkış</a>
         {% else %}
           <a href="{{ url_for('login') }}">Giriş yap</a>

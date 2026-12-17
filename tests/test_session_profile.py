@@ -81,3 +81,14 @@ def test_change_password_errors(client):
         "new_password": "yenisifre1", "confirm_password": "baskasifre",
     }).get_data(as_text=True)
     assert "aynı değil" in html
+
+
+# --- Üst menüdeki profil düğmesi --------------------------------------------
+def test_header_shows_profile_chip_with_name(client):
+    assert "profile-chip" not in client.get("/").get_data(as_text=True)
+    login(client)
+    html = client.get("/").get_data(as_text=True)
+    assert 'class="profile-chip' in html
+    assert 'href="/profil"' in html
+    assert "Elif Yılmaz" in html
+    assert ">EY<" in html  # ad ve soyadın baş harfleri

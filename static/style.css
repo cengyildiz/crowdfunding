@@ -514,3 +514,76 @@ label.checkbox + .hint {
   margin-top: 18px;
   flex-wrap: wrap;
 }
+
+/* Üst menüdeki profil düğmesi: baş harfler ve ad, tıklayınca profil sayfası */
+.header-inner .logo {
+  margin-right: auto;
+}
+
+.header-inner .menu {
+  order: 1;
+}
+
+.profile-chip {
+  order: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  margin-left: 18px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid #d5e3dd;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f6f5c;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.profile-chip:hover,
+.profile-chip.active {
+  border-color: #1f6f5c;
+  background: #eef6f3;
+}
+
+.profile-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #1f6f5c;
+  color: #fff;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.profile-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Dar ekranda: logo | profil | Menü düğmesi; açılan menü alt satırda */
+@media (max-width: 800px) {
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .profile-chip {
+    order: 1;
+    max-width: 45vw;
+    margin-left: 0;
+  }
+
+  .fd-mobile-toggle {
+    order: 2;
+  }
+
+  .header-inner .menu {
+    order: 3;
+  }
+}
