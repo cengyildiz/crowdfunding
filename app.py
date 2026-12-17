@@ -21,6 +21,7 @@ from flask import (
     url_for,
 )
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 # .env dosyasındaki GEMINI_API_KEY gibi değerler ortam değişkenine yüklenir.
@@ -28,6 +29,7 @@ load_dotenv()
 
 from ai import analyze_project  # noqa: E402  (load_dotenv'den sonra gelmeli)
 from database import connect, init_db  # noqa: E402
+import mailer  # noqa: E402
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FONDEEP_SECRET_KEY", "gelistirme-anahtari")
@@ -46,6 +48,10 @@ app.config.update(
 )
 
 MIN_PASSWORD_LENGTH = 6
+
+# E-posta doğrulama bağlantıları imzalıdır ve 24 saat geçerlidir.
+VERIFY_MAX_AGE = 24 * 60 * 60
+verify_serializer = URLSafeTimedSerializer(app.secret_key, salt="eposta-dogrulama")
 
 # Kapak fotoğrafları static/uploads klasörüne kaydedilir (en fazla 3 MB).
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
@@ -314,6 +320,24 @@ def validate_password(password, confirm=None):
     return None
 
 
+def send_verification_email(user_id, name, new_email, current_email):
+    """new_email adresine doğrulama bağlantısı gönderir.
+
+    Bağlantı, kullanıcının o anki adresini de taşır; adres sonradan değişirse
+    eski bağlantılar geçersiz olur.
+    """
+    token = verify_serializer.dumps({"uid": user_id, "email": new_email, "old": current_email})
+    link = url_for("verify_email", token=token, _external=True)
+    body = (
+        f"Merhaba {name},\n\n"
+        "FonDeep hesabınızın e-posta adresini doğrulamak için aşağıdaki bağlantıyı açın:\n\n"
+        f"{link}\n\n"
+        "Bağlantı 24 saat geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\n\n"
+        "FonDeep"
+    )
+    return mailer.send_email(new_email, "FonDeep e-posta doğrulama", body)
+
+
 # --------------------------------------------------------------------------
 # Ana sayfa ve proje sayfaları
 # --------------------------------------------------------------------------
@@ -437,6 +461,8 @@ def login():
         user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if user is None or not check_password_hash(user["password_hash"], password):
             flash("E-posta adresi veya şifre hatalı.", "error")
+        elif not user["email_verified"]:
+            return render_template("verify_pending.html", email=user["email"], unverified_login=True)
         else:
             start_session(user["id"], panel)
             return redirect(url_for("dashboard"))
@@ -466,9 +492,9 @@ def register():
                 (form["name"], form["email"], generate_password_hash(password)),
             )
             db.commit()
-            start_session(cur.lastrowid, "destekci")
-            flash("Hesabınız oluşturuldu.", "success")
-            return redirect(url_for("dashboard"))
+            # Hesap, e-postadaki bağlantı açılana kadar giriş yapamaz.
+            sent = send_verification_email(cur.lastrowid, form["name"], form["email"], form["email"])
+            return render_template("verify_pending.html", email=form["email"], sent=sent)
     return render_template("register.html", form=form, errors=errors)
 
 
@@ -641,12 +667,20 @@ def profile():
             form["email"] = request.form.get("email", "").strip().lower()
             errors = validate_account(form["name"], form["email"], g.user["id"])
             if not errors:
-                db.execute(
-                    "UPDATE users SET name = ?, email = ? WHERE id = ?",
-                    (form["name"], form["email"], g.user["id"]),
-                )
+                db.execute("UPDATE users SET name = ? WHERE id = ?", (form["name"], g.user["id"]))
                 db.commit()
-                flash("Profil bilgileriniz güncellendi.", "success")
+                if form["email"] != g.user["email"]:
+                    # Yeni adres, gelen bağlantı açılınca geçerli olur.
+                    if send_verification_email(g.user["id"], form["name"], form["email"], g.user["email"]):
+                        flash(
+                            f"{form['email']} adresine bir doğrulama bağlantısı gönderdik. "
+                            "Bağlantıyı açtığınızda e-posta adresiniz değişecek.",
+                            "success",
+                        )
+                    else:
+                        flash("Doğrulama e-postası gönderilemedi. Lütfen daha sonra tekrar deneyin.", "error")
+                else:
+                    flash("Profil bilgileriniz güncellendi.", "success")
                 return redirect(url_for("profile"))
 
         elif action == "password":
@@ -681,6 +715,60 @@ def profile():
         password_errors=password_errors,
         min_password=MIN_PASSWORD_LENGTH,
     )
+
+
+# --------------------------------------------------------------------------
+# E-posta doğrulama
+# --------------------------------------------------------------------------
+@app.route("/eposta-dogrula/<token>")
+def verify_email(token):
+    try:
+        data = verify_serializer.loads(token, max_age=VERIFY_MAX_AGE)
+    except SignatureExpired:
+        flash("Doğrulama bağlantısının süresi dolmuş. Yeni bir bağlantı isteyin.", "error")
+        return redirect(url_for("resend_verification"))
+    except BadSignature:
+        flash("Doğrulama bağlantısı geçersiz.", "error")
+        return redirect(url_for("index"))
+
+    db = get_db()
+    user = db.execute("SELECT id, email FROM users WHERE id = ?", (data["uid"],)).fetchone()
+    if user is None or user["email"] != data["old"]:
+        flash("Bu doğrulama bağlantısı artık geçerli değil.", "error")
+        return redirect(url_for("index"))
+    taken = db.execute(
+        "SELECT 1 FROM users WHERE email = ? AND id != ?", (data["email"], user["id"])
+    ).fetchone()
+    if taken:
+        flash("Bu e-posta adresi başka bir hesapta kullanılıyor.", "error")
+        return redirect(url_for("index"))
+
+    db.execute(
+        "UPDATE users SET email = ?, email_verified = 1 WHERE id = ?", (data["email"], user["id"])
+    )
+    db.commit()
+    flash("E-posta adresiniz doğrulandı.", "success")
+    if g.user is not None and g.user["id"] == user["id"]:
+        return redirect(url_for("profile"))
+    return redirect(url_for("login"))
+
+
+@app.route("/dogrulama-tekrar", methods=["GET", "POST"])
+def resend_verification():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        user = get_db().execute(
+            "SELECT id, name, email, email_verified FROM users WHERE email = ?", (email,)
+        ).fetchone()
+        if user is not None and not user["email_verified"]:
+            send_verification_email(user["id"], user["name"], user["email"], user["email"])
+        # Hangi adreslerin kayıtlı olduğu belli olmasın diye cevap her zaman aynıdır.
+        flash(
+            "Bu adresle doğrulanmamış bir hesap varsa yeni bir doğrulama bağlantısı gönderdik.",
+            "success",
+        )
+        return redirect(url_for("login"))
+    return render_template("resend_verification.html")
 
 
 @app.route("/cikis")

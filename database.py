@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     name          TEXT    NOT NULL,
     email         TEXT    NOT NULL UNIQUE,
     password_hash TEXT    NOT NULL,
+    email_verified INTEGER NOT NULL DEFAULT 0,
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -228,7 +229,7 @@ def seed(conn):
     user_ids = {}
     for name, email in SAMPLE_USERS:
         cur = conn.execute(
-            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            "INSERT INTO users (name, email, password_hash, email_verified) VALUES (?, ?, ?, 1)",
             (name, email, password_hash),
         )
         user_ids[name] = cur.lastrowid
@@ -268,7 +269,14 @@ NEW_COLUMNS = [
     ("projects", "ai_summary", "TEXT"),
     ("projects", "ai_analysis", "TEXT"),
     ("donations", "status", "TEXT NOT NULL DEFAULT 'pending'"),
+    ("users", "email_verified", "INTEGER NOT NULL DEFAULT 0"),
 ]
+
+# Sütun sonradan eklendiğinde önceden açılmış hesaplar doğrulanmış sayılır;
+# yoksa canlı sitedeki eski kullanıcılar giriş yapamaz.
+AFTER_ADD = {
+    ("users", "email_verified"): "UPDATE users SET email_verified = 1",
+}
 
 
 def add_missing_columns(conn):
@@ -276,6 +284,8 @@ def add_missing_columns(conn):
         existing = [row["name"] for row in conn.execute(f"PRAGMA table_info({table})")]
         if column not in existing:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
+            if (table, column) in AFTER_ADD:
+                conn.execute(AFTER_ADD[(table, column)])
     conn.commit()
 
 

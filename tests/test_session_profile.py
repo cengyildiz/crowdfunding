@@ -2,7 +2,7 @@ import time
 
 import database
 from app import app
-from conftest import login
+from conftest import login, verify_link
 
 
 def fetch_one(sql, params=()):
@@ -42,11 +42,20 @@ def test_profile_requires_login(client):
     assert client.get("/profil").status_code == 302
 
 
-def test_update_profile(client):
+def test_update_profile_name(client):
     login(client)
-    client.post("/profil", data={"action": "profile", "name": "Elif Y.", "email": "Yeni@Fondeep.com"})
+    client.post("/profil", data={"action": "profile", "name": "Elif Y.", "email": "elif@fondeep.com"})
     row = fetch_one("SELECT name, email FROM users WHERE id = 1")
-    assert (row["name"], row["email"]) == ("Elif Y.", "yeni@fondeep.com")
+    assert (row["name"], row["email"]) == ("Elif Y.", "elif@fondeep.com")
+
+
+def test_email_change_waits_for_verification(client, outbox):
+    login(client)
+    client.post("/profil", data={"action": "profile", "name": "Elif", "email": "Yeni@Fondeep.com"})
+    assert fetch_one("SELECT email FROM users WHERE id = 1")["email"] == "elif@fondeep.com"
+    assert outbox[0]["to"] == "yeni@fondeep.com"
+    client.get(verify_link(outbox[0]))
+    assert fetch_one("SELECT email FROM users WHERE id = 1")["email"] == "yeni@fondeep.com"
 
 
 def test_profile_rejects_taken_email(client):

@@ -8,6 +8,7 @@ import pytest
 os.environ["FONDEEP_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
 
 import database  # noqa: E402
+import mailer  # noqa: E402
 from app import app  # noqa: E402
 
 
@@ -15,11 +16,32 @@ from app import app  # noqa: E402
 def client(monkeypatch):
     """Her test örnek verilerle sıfırdan kurulmuş bir veritabanıyla başlar."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("MAIL_SERVER", raising=False)
     database.init_db(reset=True)
     app.config["TESTING"] = True
     app.config["WTF_CSRF_ENABLED"] = False
     with app.test_client() as client:
         yield client
+
+
+@pytest.fixture
+def outbox(monkeypatch):
+    """Gönderilen e-postaları gerçekten göndermek yerine bir listede toplar."""
+    sent = []
+
+    def fake_send(to, subject, body):
+        sent.append({"to": to, "subject": subject, "body": body})
+        return True
+
+    monkeypatch.setattr(mailer, "send_email", fake_send)
+    return sent
+
+
+def verify_link(mail):
+    """E-postadaki doğrulama bağlantısının yolunu döndürür."""
+    import re
+
+    return re.search(r"http://localhost(/eposta-dogrula/\S+)", mail["body"]).group(1)
 
 
 @pytest.fixture
