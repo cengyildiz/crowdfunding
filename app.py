@@ -2,8 +2,9 @@
 import json
 import os
 import re
+import time
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 
 from dotenv import load_dotenv
@@ -33,6 +34,19 @@ app.secret_key = os.environ.get("FONDEEP_SECRET_KEY", "gelistirme-anahtari")
 
 # Her POST formunda gizli bir csrf_token alanı olmalı; yoksa istek reddedilir.
 csrf = CSRFProtect(app)
+
+# Oturum güvenliği: belirli bir süre işlem yapılmazsa oturum kapanır.
+SESSION_IDLE_MINUTES = int(os.environ.get("FONDEEP_SESSION_MINUTES", "30"))
+app.config.update(
+    PERMANENT_SESSION_LIFETIME=timedelta(minutes=SESSION_IDLE_MINUTES),
+    SESSION_COOKIE_HTTPONLY=True,  # çerez JavaScript ile okunamaz
+    SESSION_COOKIE_SAMESITE="Lax",  # başka sitelerden gelen POST isteklerinde çerez gönderilmez
+    # Render HTTPS ile yayın yapar; orada çerez yalnızca HTTPS üzerinden gönderilir.
+    SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
+)
+
+ROLES = {"user": "Kullanıcı", "admin": "Yönetici"}
+MIN_PASSWORD_LENGTH = 6
 
 # Kapak fotoğrafları static/uploads klasörüne kaydedilir (en fazla 3 MB).
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
@@ -215,23 +229,52 @@ def load_user():
     settle_finished_projects()
     g.user = None
     user_id = session.get("user_id")
-    if user_id is not None:
-        g.user = get_db().execute(
-            "SELECT id, name, email FROM users WHERE id = ?", (user_id,)
-        ).fetchone()
-        if g.user is None:
-            session.clear()
+    if user_id is None:
+        return
+
+    # Son işlemden bu yana SESSION_IDLE_MINUTES dakika geçtiyse oturum kapatılır.
+    now = time.time()
+    last_active = session.get("last_active")
+    if last_active is not None and now - last_active > SESSION_IDLE_MINUTES * 60:
+        session.clear()
+        flash("Uzun süre işlem yapmadığınız için oturumunuz kapatıldı. Lütfen tekrar giriş yapın.", "error")
+        return
+
+    g.user = get_db().execute(
+        "SELECT id, name, email, role FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if g.user is None:
+        session.clear()
+        return
+    if request.endpoint != "static":
+        session.permanent = True
+        session["last_active"] = now
+
+
+def start_session(user_id, panel):
+    """Girişten sonra eski oturumu temizleyip yenisini başlatır."""
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user_id
+    session["panel"] = panel
+    session["last_active"] = time.time()
 
 
 @app.context_processor
 def inject_user():
     return {
         "current_user": g.get("user"),
+        "is_admin": is_admin(),
         "active_panel": session.get("panel", "destekci"),
         "donation_statuses": DONATION_STATUSES,
         "category_images": CATEGORY_IMAGES,
         "cover_url": cover_url,
     }
+
+
+def is_admin():
+    user = g.get("user")
+    return user is not None and user["role"] == "admin"
 
 
 def login_required(view):
@@ -243,6 +286,55 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+def role_required(*roles):
+    """Sayfayı yalnızca verilen rollere açar; giriş yoksa giriş sayfasına, rol uymazsa 403."""
+
+    def decorator(view):
+        @wraps(view)
+        @login_required
+        def wrapped(*args, **kwargs):
+            if g.user["role"] not in roles:
+                abort(403)
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
+
+
+def validate_account(name, email, user_id=None):
+    """Ad ve e-posta alanlarını denetler; hata sözlüğü döndürür."""
+    errors = {}
+    if not name:
+        errors["name"] = "Ad soyad alanı boş bırakılamaz."
+    elif len(name) > 80:
+        errors["name"] = "Ad soyad en fazla 80 karakter olabilir."
+    if not email:
+        errors["email"] = "E-posta alanı boş bırakılamaz."
+    elif len(email) > 120 or not EMAIL_PATTERN.match(email):
+        errors["email"] = "Geçerli bir e-posta adresi girin."
+    else:
+        other = get_db().execute(
+            "SELECT id FROM users WHERE email = ? AND id != ?", (email, user_id or -1)
+        ).fetchone()
+        if other:
+            errors["email"] = "Bu e-posta adresiyle kayıtlı bir hesap var."
+    return errors
+
+
+def validate_password(password, confirm=None):
+    """Şifre kurallarını denetler; hata mesajı ya da None döndürür."""
+    if not password:
+        return "Şifre alanı boş bırakılamaz."
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Şifre en az {MIN_PASSWORD_LENGTH} karakter olmalıdır."
+    if len(password) > 128:
+        return "Şifre en fazla 128 karakter olabilir."
+    if confirm is not None and password != confirm:
+        return "Şifreler birbiriyle aynı değil."
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -369,9 +461,7 @@ def login():
         if user is None or not check_password_hash(user["password_hash"], password):
             flash("E-posta adresi veya şifre hatalı.", "error")
         else:
-            session.clear()
-            session["user_id"] = user["id"]
-            session["panel"] = panel
+            start_session(user["id"], panel)
             return redirect(url_for("dashboard"))
     return render_template("login.html", panels=PANELS, active=panel, email=email)
 
@@ -388,18 +478,10 @@ def register():
         form["email"] = form["email"].lower()
         db = get_db()
 
-        if not form["name"]:
-            errors["name"] = "Ad soyad alanı boş bırakılamaz."
-        if not form["email"]:
-            errors["email"] = "E-posta alanı boş bırakılamaz."
-        elif not EMAIL_PATTERN.match(form["email"]):
-            errors["email"] = "Geçerli bir e-posta adresi girin."
-        elif db.execute("SELECT id FROM users WHERE email = ?", (form["email"],)).fetchone():
-            errors["email"] = "Bu e-posta adresiyle kayıtlı bir hesap var."
-        if not password:
-            errors["password"] = "Şifre alanı boş bırakılamaz."
-        elif len(password) < 6:
-            errors["password"] = "Şifre en az 6 karakter olmalıdır."
+        errors = validate_account(form["name"], form["email"])
+        password_error = validate_password(password)
+        if password_error:
+            errors["password"] = password_error
 
         if not errors:
             cur = db.execute(
@@ -407,9 +489,7 @@ def register():
                 (form["name"], form["email"], generate_password_hash(password)),
             )
             db.commit()
-            session.clear()
-            session["user_id"] = cur.lastrowid
-            session["panel"] = "destekci"
+            start_session(cur.lastrowid, "destekci")
             flash("Hesabınız oluşturuldu.", "success")
             return redirect(url_for("dashboard"))
     return render_template("register.html", form=form, errors=errors)
@@ -521,7 +601,8 @@ def create_project():
 @login_required
 def edit_project(project_id):
     project = get_project(project_id)
-    if project["owner_id"] != g.user["id"]:
+    # Projeyi yalnızca sahibi ya da bir yönetici düzenleyebilir.
+    if project["owner_id"] != g.user["id"] and not is_admin():
         abort(403)
 
     form = {key: project[key] for key in ("title", "short_desc", "description", "category")}
@@ -564,6 +645,113 @@ def edit_project(project_id):
             return redirect(url_for("project_detail", project_id=project_id))
 
     return render_template("edit_project.html", project=project, form=form, categories=CATEGORIES)
+
+
+# --------------------------------------------------------------------------
+# Profil
+# --------------------------------------------------------------------------
+@app.route("/profil", methods=["GET", "POST"])
+@login_required
+def profile():
+    db = get_db()
+    form = {"name": g.user["name"], "email": g.user["email"]}
+    errors = {}
+    password_errors = {}
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "profile":
+            form["name"] = request.form.get("name", "").strip()
+            form["email"] = request.form.get("email", "").strip().lower()
+            errors = validate_account(form["name"], form["email"], g.user["id"])
+            if not errors:
+                db.execute(
+                    "UPDATE users SET name = ?, email = ? WHERE id = ?",
+                    (form["name"], form["email"], g.user["id"]),
+                )
+                db.commit()
+                flash("Profil bilgileriniz güncellendi.", "success")
+                return redirect(url_for("profile"))
+
+        elif action == "password":
+            current = request.form.get("current_password", "")
+            new = request.form.get("new_password", "")
+            confirm = request.form.get("confirm_password", "")
+            row = db.execute("SELECT password_hash FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+            if not check_password_hash(row["password_hash"], current):
+                password_errors["current_password"] = "Mevcut şifreniz hatalı."
+            error = validate_password(new, confirm)
+            if error:
+                password_errors["new_password"] = error
+            elif new == current:
+                password_errors["new_password"] = "Yeni şifre mevcut şifreden farklı olmalıdır."
+            if not password_errors:
+                db.execute(
+                    "UPDATE users SET password_hash = ? WHERE id = ?",
+                    (generate_password_hash(new), g.user["id"]),
+                )
+                db.commit()
+                # Şifre değişince oturum yenilenir.
+                start_session(g.user["id"], session.get("panel", "destekci"))
+                flash("Şifreniz değiştirildi.", "success")
+                return redirect(url_for("profile"))
+        else:
+            abort(400)
+
+    return render_template(
+        "profile.html",
+        form=form,
+        errors=errors,
+        password_errors=password_errors,
+        min_password=MIN_PASSWORD_LENGTH,
+        role_label=ROLES.get(g.user["role"], g.user["role"]),
+    )
+
+
+# --------------------------------------------------------------------------
+# Yönetim paneli (yalnızca yöneticiler)
+# --------------------------------------------------------------------------
+@app.route("/yonetim")
+@role_required("admin")
+def admin_panel():
+    users = get_db().execute(
+        "SELECT u.id, u.name, u.email, u.role, u.created_at,"
+        " (SELECT COUNT(*) FROM projects p WHERE p.owner_id = u.id) AS project_count"
+        " FROM users u ORDER BY u.id"
+    ).fetchall()
+    return render_template("admin.html", users=users, projects=load_projects(), roles=ROLES)
+
+
+@app.route("/yonetim/kullanici/<int:user_id>/rol", methods=["POST"])
+@role_required("admin")
+def admin_set_role(user_id):
+    role = request.form.get("role", "")
+    if role not in ROLES:
+        abort(400)
+    db = get_db()
+    user = db.execute("SELECT id, name, role FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None:
+        abort(404)
+    if user["role"] == "admin" and role != "admin":
+        admin_count = db.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0]
+        if admin_count <= 1:
+            flash("Sitede en az bir yönetici kalmalıdır.", "error")
+            return redirect(url_for("admin_panel"))
+    db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+    db.commit()
+    flash(f"{user['name']} artık {ROLES[role]} rolünde.", "success")
+    return redirect(url_for("admin_panel"))
+
+
+@app.route("/yonetim/proje/<int:project_id>/sil", methods=["POST"])
+@role_required("admin")
+def admin_delete_project(project_id):
+    project = get_project(project_id)
+    db = get_db()
+    db.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+    db.commit()
+    flash(f"“{project['title']}” projesi silindi.", "success")
+    return redirect(url_for("admin_panel"))
 
 
 @app.route("/cikis")

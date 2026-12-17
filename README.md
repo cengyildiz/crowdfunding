@@ -28,6 +28,10 @@ Bütün örnek hesapların şifresi `fondeep123`.
 | Ayşe Şahin | ayse@fondeep.com |
 | Burak Çelik | burak@fondeep.com |
 
+Yönetici hesabı: `admin@fondeep.com` (şifresi yine `fondeep123`). Yönetici,
+`/yonetim` sayfasında kullanıcıların rolünü değiştirebilir, bütün projeleri
+düzenleyip silebilir.
+
 Kayıt sayfasından yeni hesap da açılabilir. Aynı hesapla hem destekçi hem girişimci
 panelinden giriş yapılır.
 
@@ -40,6 +44,10 @@ panelinden giriş yapılır.
 - Gemini ile proje açıklamasının özeti ve kısa analizi
 - Kayıt, giriş ve iki ayrı panel
 - Bütün formlarda CSRF koruması (Flask-WTF)
+- Rol tabanlı erişim: Kullanıcı ve Yönetici rolleri, yönetim paneli
+- Oturum zaman aşımı: 30 dakika işlem yapılmazsa oturum kapanır
+  (`FONDEEP_SESSION_MINUTES` ile değiştirilebilir); oturum çerezi HttpOnly ve SameSite=Lax
+- Profil sayfası: ad, e-posta ve şifre güncelleme (mevcut şifre sorulur)
 - Fotoğrafı olmayan projelerde kategoriye göre çizim
 
 ## Fonlama modelleri
